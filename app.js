@@ -1,0 +1,752 @@
+// 問題データは loader.js で検証済み
+const { topics: B, exams: M, version, layout, chapters: labels } = window.bank;
+const total = B.reduce((v, b) => v + b[3].length, 0),
+  bookTotal = B.reduce((v, b) => v + (b[6] == "book" ? b[3].length : 0), 0);
+const examSize = (book) =>
+  M.filter((m) => m[4] == (book ? "book" : "main")).length;
+const goal = (i) => Math.min(3, B[i][3].length);
+const $ = (id) => document.getElementById(id),
+  esc = (s) =>
+    String(s)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;"),
+  icons = [
+    '<path d="M3 10 12 3l9 7M5 9v11h14V9M10 20v-6h4v6"/>',
+    '<rect x="4" y="4" width="16" height="17" rx="3"/><path d="M8 2h8v5H8zM8 12h8M8 16h5"/>',
+    '<path d="M4 20V10m8 10V4m8 16v-7"/>',
+    '<circle cx="12" cy="12" r="8"/>',
+    '<path d="m5 5 14 14M19 5 5 19"/>',
+    '<path d="M5 21V4c6-5 8 5 15 0v11c-7 5-9-5-15 0"/>',
+    '<path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/>',
+  ];
+function icon(i) {
+  return (
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="' +
+    (i == 3 || i == 4 ? 2.7 : 2) +
+    '">' +
+    icons[i] +
+    "</svg>"
+  );
+}
+const btn = (label, fn, cl = "", off = false) =>
+    '<button class="' +
+    cl +
+    '" onclick="' +
+    fn +
+    '" ' +
+    (off ? "disabled" : "") +
+    ">" +
+    label +
+    "</button>",
+  row = (a, b) => '<div class="row">' + a + b + "</div>",
+  track = (x, y) =>
+    '<div class="track"><i style="width:' + (100 * x) / y + '%"></i></div>',
+  day = () => {
+    let d = new Date();
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+  },
+  pick = (a) => a[Math.floor(Math.random() * a.length)],
+  shuffle = (a) => {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      let j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  },
+  ids = B.map((_, i) => i),
+  key = "dojo:" + new URL(".", location.href).pathname + ":" + version;
+let s;
+try {
+  s = JSON.parse(localStorage.getItem(key));
+} catch {}
+if (s?.layout !== layout) s = null;
+s ??= {
+  layout,
+  mode: 0,
+  filter: 0,
+  n: 0,
+  combo: 0,
+  t: ids.map(() => ({ seen: [], win: [], weak: false, last: -1 })),
+  days: {},
+  recent: [],
+  round: [],
+  scores: [],
+};
+while (s.t.length < B.length)
+  s.t.push({ seen: [], win: [], weak: false, last: -1 });
+s.bookScores ??= [];
+s.bookMode ??= !examSize(false) && !!examSize(true);
+function save() {
+  try {
+    localStorage.setItem(key, JSON.stringify(s));
+    $("saved").textContent = "・ このブラウザに自動保存";
+  } catch {
+    $("saved").textContent = "・ 保存できません。開いている間のみ有効です";
+  }
+}
+const weak = () => ids.filter((i) => s.t[i].weak),
+  learn = (i) => s.t[i].win.length >= goal(i) && !s.t[i].weak,
+  range = () =>
+    ids.filter(
+      (i) =>
+        !s.filter ||
+        (s.filter == 99
+          ? B[i][6] == "book"
+          : s.filter < 0
+            ? s.t[i].weak
+            : B[i][0] == s.filter),
+    );
+// 苦手テーマと未回答の問題を優先する。
+function draw() {
+  let pool = range();
+  if (!pool.length) return;
+  let due = pool
+    .filter((i) => s.t[i].due <= s.n || s.t[i].tom <= day())
+    .sort((a, b) => s.t[a].last - s.t[b].last);
+  let avail = pool.filter((i) => !s.recent.includes(i) && !(s.t[i].due > s.n));
+  if (!avail.length) avail = pool.filter((i) => i != s.recent.at(-1));
+  if (!avail.length) avail = pool;
+  let pr = avail.map((i) => {
+      let t = s.t[i];
+      return t.seen.length < B[i][3].length
+        ? (B[i][3].length - t.seen.length) * 5 + (!learn(i) ? 2 : 0)
+        : -(t.times || B[i][3].length) + (!learn(i) ? 1 : 0);
+    }),
+    top = Math.max(...pr);
+  let i = due[0] ?? pick(avail.filter((v, k) => pr[k] == top)),
+    t = s.t[i],
+    opts = B[i][3]
+      .map((_, j) => j)
+      .filter(
+        (j) => j !== t.prev && (t.win.length >= goal(i) || !t.win.includes(j)),
+      );
+  if (!opts.length)
+    opts = B[i][3]
+      .map((_, j) => j)
+      .filter((j) => j !== t.prev || B[i][3].length == 1);
+  let fresh = opts.filter((j) => !t.seen.includes(j));
+  let least = Math.min(...opts.map((j) => t.counts?.[j] || 0));
+  s.q = {
+    i,
+    j: pick(
+      fresh.length ? fresh : opts.filter((j) => (t.counts?.[j] || 0) == least),
+    ),
+    retry: t.weak,
+    flag: false,
+  };
+}
+function mark(t) {
+  t.weak = true;
+  t.win = [];
+  t.due = s.n + 3;
+  t.tom = day() + 1;
+}
+function answer(a) {
+  let q = s.q;
+  if (!q || q.a || s.done) return;
+  let t = s.t[q.i];
+  s.n++;
+  q.a = a;
+  q.ok = B[q.i][3][q.j][0] == a;
+  let d = (s.days[day()] ??= { n: 0, k: 0 });
+  if (!d.n) s.combo = 0;
+  d.n++;
+  d.k += +q.ok;
+  s.combo = q.ok ? s.combo + 1 : 0;
+  t.times = (t.times ?? t.seen.length) + 1;
+  t.counts ??= B[q.i][3].map((_, j) => +t.seen.includes(j));
+  t.counts[q.j]++;
+  t.last = s.n;
+  t.prev = q.j;
+  if (!t.seen.includes(q.j)) t.seen.push(q.j);
+  s.recent = [...s.recent, q.i].slice(-3);
+  if (!q.ok || q.flag) mark(t);
+  else {
+    if (t.tom <= day()) delete t.tom;
+    if (!t.win.includes(q.j) && t.win.length < goal(q.i)) t.win.push(q.j);
+    if (t.win.length >= goal(q.i)) {
+      t.weak = !!t.tom;
+      delete t.due;
+    } else if (t.weak) t.due = s.n + 3;
+  }
+  s.round.push(q);
+  render();
+}
+function next() {
+  if (!s.q?.a) return;
+  s.q = null;
+  if (s.round.length == 10 || !range().length) s.done = true;
+  render();
+}
+function filter(f) {
+  s.filter = +f;
+  s.q = null;
+  s.done = false;
+  s.round = [];
+  go(0);
+}
+function go(m) {
+  s.mode = m;
+  render();
+  scrollTo(0, 0);
+}
+function flag() {
+  if (s.mode == 0 && !s.q?.a && s.q) s.q.flag = !s.q.flag;
+  else if (s.mode == 1 && s.m && !s.m.end) {
+    let m = s.m;
+    m.flags[m.p] = !m.flags[m.p];
+  }
+  render();
+}
+function flagBtn(f) {
+  return btn(
+    icon(5) + (f ? "迷った・復習に追加予定" : "迷ったらチェック"),
+    "flag()",
+    "guess " + (f ? "on" : ""),
+  );
+}
+const chapters = [...new Set(B.map((b) => b[0]))].sort((a, b) => a - b),
+  names = chapters.map((c) => esc(labels[c] || ""));
+function drill() {
+  if (!s.q && !s.done) draw();
+  let q = s.q,
+    n = s.round.length - (q?.a ? 1 : 0),
+    head = row(
+      "<h1>" +
+        (s.filter == 99
+          ? "書籍編 ○×"
+          : s.filter < 0
+            ? "苦手を復習"
+            : "○×ドリル") +
+        "</h1>",
+      '<select aria-label="出題範囲" onchange="filter(this.value)">' +
+        [0, ...chapters, ...(bookTotal ? [99] : []), -1]
+          .map(
+            (c, i) =>
+              '<option value="' +
+              c +
+              '" ' +
+              (s.filter == c ? "selected" : "") +
+              ">" +
+              (!c
+                ? "全章ランダム"
+                : c == 99
+                  ? "書籍編 " + bookTotal + "問"
+                  : c < 0
+                    ? "苦手を復習"
+                    : "第" + c + "章　" + names[i - 1]) +
+              "</option>",
+          )
+          .join("") +
+        "</select>",
+    );
+  if (!q)
+    return (
+      head +
+      '<div class="card"><h1>' +
+      (s.round.length
+        ? s.round.filter((q) => q.ok).length +
+          " / " +
+          s.round.length +
+          " 問正解"
+        : "復習する問題はありません") +
+      "</h1><p>現在の苦手テーマは " +
+      weak().length +
+      " 件です。</p>" +
+      btn(
+        "次の10問へ",
+        "filter(" + (range().length ? s.filter : 0) + ")",
+        "primary wide",
+      ) +
+      s.round
+        .map(
+          (z) =>
+            '<div class="item">' +
+            (z.ok ? "○ 正解" : "× 不正解") +
+            (z.flag ? " ・迷った" : "") +
+            "　" +
+            esc(B[z.i][1]) +
+            "</div>",
+        )
+        .join("") +
+      "</div>"
+    );
+  let [ch, title, ctx, opts, ex] = B[q.i],
+    st = opts[q.j],
+    label = st[0] == "+" ? "○ 正しい" : "× 誤り";
+  return (
+    head +
+    '<div class="card question">' +
+    row(
+      '<span class="counter">Q ' +
+        String(n + 1).padStart(2, "0") +
+        " <small>/ 10</small></span>",
+      '<span class="pill">第' +
+        ch +
+        "章　" +
+        names[chapters.indexOf(ch)] +
+        (q.retry ? " ・ 復習" : "") +
+        "</span>",
+    ) +
+    '<div class="steps">' +
+    Array.from(
+      { length: 10 },
+      (_, i) =>
+        '<i style="background:' +
+        (s.round[i]
+          ? s.round[i].ok
+            ? "#22bd95"
+            : "#f57892"
+          : i == n
+            ? "#7461ef"
+            : "") +
+        '"></i>',
+    ).join("") +
+    '</div><p class="scene">' +
+    esc(ctx) +
+    '</p><p class="claim">' +
+    esc(st.slice(1)) +
+    "</p>" +
+    (q.a
+      ? '<div role="status" class="feedback ' +
+        (q.ok ? "" : "bad") +
+        '"><strong>' +
+        (q.ok ? "正解！" : "不正解") +
+        "　答えは " +
+        label +
+        "</strong><p>" +
+        esc(ex) +
+        "</p><small>" +
+        esc(B[q.i][5]) +
+        "</small><br>" +
+        (!q.ok || q.flag ? "<b>別の問題で復習します</b>" : "") +
+        "</div>" +
+        btn(n == 9 ? "結果を見る →" : "次の問題へ →", "next()", "wide primary")
+      : '<div class="answers">' +
+        btn(icon(3) + "正しい", "answer(\' +\')".replace(" +", "+"), "yes") +
+        btn(icon(4) + "誤り", "answer(\'-\')", "no") +
+        "</div>" +
+        flagBtn(q.flag)) +
+    '</div><div class="keys"><span><b class="key">←</b> 正しい</span><span><b class="key">→</b> 誤り</span><span><b class="key">F</b> 迷った</span><span><b class="key">Enter</b> 次へ</span></div>'
+  );
+}
+function switchSet() {
+  [s.m, s.other] = [s.other, s.m];
+  s.bookMode = !s.bookMode;
+  go(1);
+}
+// 四択の出題順と選択肢を別々にシャッフルする。
+function begin() {
+  s.m = {
+    p: 0,
+    order: shuffle(
+      M.map((_, i) => i).filter(
+        (i) => M[i][4] == (s.bookMode ? "book" : "main"),
+      ),
+    ),
+    choices: M.map(() => shuffle([0, 1, 2, 3])),
+    flags: {},
+    a: {},
+  };
+  render();
+}
+function jump(p) {
+  s.m.p = p;
+  render();
+  scrollTo(0, 0);
+}
+function grade() {
+  let m = s.m;
+  if (m.end || Object.keys(m.a).length < m.order.length) return;
+  m.end = true;
+  m.score = 0;
+  m.order.forEach((v, i) => {
+    if (m.a[i] == 0) m.score++;
+    if (m.a[i] != 0 || m.flags[i]) {
+      mark(s.t[M[v][0]]);
+      s.t[M[v][0]].due = s.n;
+    }
+  });
+  (s.bookMode ? s.bookScores : s.scores).push(m.score);
+  render();
+  scrollTo(0, 0);
+}
+function exam() {
+  let m = s.m,
+    N = examSize(s.bookMode),
+    K = Math.ceil(N * 0.7),
+    head =
+      row(
+        "<h1>" + (s.bookMode ? "書籍編 四択" : "四択模試") + "</h1>",
+        examSize(!s.bookMode)
+          ? btn(
+              (s.bookMode ? "通常模試 " : "書籍編 ") +
+                examSize(!s.bookMode) +
+                "問",
+              "switchSet()",
+              "tiny",
+            )
+          : "",
+      ) + '<div class="card">';
+  if (!N) return head + "このコースに四択問題はありません。</div>";
+  if (!m)
+    return (
+      head +
+      "<h2>全" +
+      N +
+      "問　・　目標 " +
+      K +
+      '問正解</h2><p class="space">中断しても続きから解けます。最後にまとめて採点し、誤答と迷った問題を復習に追加します。</p>' +
+      btn("始める", "begin()", "primary wide") +
+      "</div>"
+    );
+  let p = m.p,
+    k = m.order[p],
+    a = M[k],
+    count = Object.keys(m.a).length;
+  if (m.end)
+    return (
+      head +
+      "<h1>" +
+      m.score +
+      " / " +
+      N +
+      " 問正解　" +
+      (m.score >= K ? "目標達成" : "あと" + (K - m.score) + "問") +
+      "</h1><p>誤答と迷った問題を先に表示しています。</p>" +
+      btn("苦手を復習", "filter(-1)", "wide primary", !weak().length) +
+      btn("同じ" + N + "問に再挑戦", "begin()", "wide") +
+      m.order
+        .map((v, i) => [M[v], i])
+        .sort(
+          (x, y) =>
+            +(m.a[x[1]] == 0 && !m.flags[x[1]]) -
+            +(m.a[y[1]] == 0 && !m.flags[y[1]]),
+        )
+        .map(
+          ([z, i]) =>
+            '<details class="item"><summary><span class="' +
+            (m.a[i] ? "red" : "green") +
+            '">Q' +
+            (i + 1) +
+            (m.a[i] ? " ×" : " ○") +
+            (m.flags[i] ? " ⚑" : "") +
+            "</span> " +
+            esc(z[1]) +
+            "</summary><p>回答　" +
+            esc(z[2][m.a[i]]) +
+            "</p><b>正解　" +
+            esc(z[2][0]) +
+            "</b><p>" +
+            esc(z[3]) +
+            "</p><small>" +
+            esc(B[z[0]][5]) +
+            "</small></details>",
+        )
+        .join("") +
+      "</div>"
+    );
+  return (
+    head +
+    row(
+      "<strong>Q " + (p + 1) + " / " + N + "</strong>",
+      count + " 問回答済み",
+    ) +
+    track(count, N) +
+    '<h2 class="space">' +
+    esc(a[1]) +
+    "</h2>" +
+    m.choices[p]
+      .map((j, i) =>
+        btn(
+          "ABCD"[i] + "　" + esc(a[2][j]),
+          "s.m.a[" + p + "]=" + j + ";render()",
+          "choice " + (m.a[p] == j ? "on" : ""),
+        ),
+      )
+      .join("") +
+    flagBtn(m.flags[p]) +
+    row(
+      btn("前へ", "jump(" + (p - 1) + ")", "", !p),
+      btn(
+        p == N - 1 ? "未回答へ" : "次へ",
+        "jump(" +
+          (p == N - 1 ? m.order.findIndex((_, i) => m.a[i] == null) : p + 1) +
+          ")",
+        "primary",
+        p == N - 1 && count == N,
+      ),
+    ) +
+    '<details class="item" ' +
+    (p == N - 1 ? "open" : "") +
+    '><summary>解答一覧　⚑ 迷った問題</summary><div class="bar wrap space">' +
+    m.order
+      .map((_, i) =>
+        btn(
+          (m.flags[i] ? "⚑" : "") + (i + 1),
+          "jump(" + i + ")",
+          i == p ? "primary" : m.a[i] != null ? "pill" : "",
+        ),
+      )
+      .join("") +
+    "</div></details>" +
+    btn(
+      "採点する（" + count + "/" + N + "）",
+      "grade()",
+      "wide primary",
+      count < N,
+    ) +
+    "</div>"
+  );
+}
+function stats() {
+  let done = s.t
+    .filter((_, i) => B[i][6] == "book")
+    .reduce((n, t) => n + t.seen.length, 0);
+  return (
+    "<h1>学習記録</h1>" +
+    (bookTotal
+      ? '<div class="card">' +
+        row(
+          "<h2>書籍編　" + done + " / " + bookTotal + " 問</h2>",
+          btn("練習する", "filter(99)", "link"),
+        ) +
+        track(done, bookTotal || 1) +
+        "</div>"
+      : "") +
+    '<div class="card"><h2>章ごとの進み具合</h2><small>回答した設問数と、習得したテーマ数</small>' +
+    chapters
+      .map((c, j) => {
+        let a = ids.filter((i) => B[i][0] == c),
+          n = a.reduce((v, i) => v + s.t[i].seen.length, 0);
+        return (
+          '<div class="item">' +
+          row(
+            "<b>第" + c + "章　" + names[j] + "</b>",
+            btn("練習する", "filter(" + c + ")", "link"),
+          ) +
+          row(
+            n + " / " + a.reduce((sum, i) => sum + B[i][3].length, 0) + " 問",
+            "習得 " + a.filter(learn).length + " / " + a.length,
+          ) +
+          track(
+            n,
+            a.reduce((sum, i) => sum + B[i][3].length, 0),
+          ) +
+          "</div>"
+        );
+      })
+      .join("") +
+    '</div><div class="card"><h2>苦手テーマ　' +
+    weak().length +
+    "</h2>" +
+    weak()
+      .map(
+        (i) =>
+          '<div class="item">第' +
+          B[i][0] +
+          "章　" +
+          esc(B[i][1]) +
+          "　" +
+          s.t[i].win.length +
+          "/" +
+          goal(i) +
+          " " +
+          (s.t[i].tom > day() ? "・翌日も復習" : "") +
+          "</div>",
+      )
+      .join("") +
+    '<div class="item">模試の記録　' +
+    (s.scores.map((x) => x + "/" + examSize(false)).join(" → ") || "未受験") +
+    '</div><div class="item">書籍編 四択　' +
+    (s.bookScores.map((x) => x + "/" + examSize(true)).join(" → ") ||
+      "未受験") +
+    '</div><div class="item">累計回答　' +
+    s.n +
+    " 問</div></div>"
+  );
+}
+// サイドバーのピクセルアート
+function art() {
+  let c = $("art").getContext("2d"),
+    box = (x, y, w, h, color) => {
+      c.fillStyle = color;
+      c.fillRect(x, y, w, h);
+    },
+    navy = "#242048",
+    cream = "#fff4d4",
+    pink = "#ff7486";
+  let sky = c.createLinearGradient(0, 0, 0, 84);
+  sky.addColorStop(0, "#6559d9");
+  sky.addColorStop(0.65, "#b0a4ff");
+  sky.addColorStop(1, "#ffd1d8");
+  box(0, 0, 160, 84, sky);
+  for (let y = -13; y <= 13; y++) {
+    let w = Math.round(Math.sqrt(175 - y * y));
+    box(122 - w, 26 + y, w * 2, 1, cream);
+  }
+  for (let [x, y] of [
+    [13, 19],
+    [32, 10],
+    [56, 22],
+    [96, 12],
+    [145, 34],
+    [103, 39],
+    [18, 38],
+    [140, 9],
+    [110, 53],
+  ]) {
+    box(x - 2, y, 5, 1, cream);
+    box(x, y - 2, 1, 5, cream);
+  }
+  for (let [x, y] of [
+    [0, 45],
+    [22, 32],
+    [126, 38],
+    [91, 50],
+  ]) {
+    box(x, y, 29, 2, "#dcceff");
+    box(x + 9, y - 2, 10, 2, "#dcceff");
+  }
+  for (let x = 0; x < 160; x++) {
+    let h = 53 + Math.floor(8 * Math.sin(x / 10) + 4 * Math.cos(x / 5));
+    box(x, h, 1, 35, "#8674d0");
+  }
+  for (let x = 0; x < 160; x += 9) {
+    let y = 60 + Math.floor(6 * Math.sin(x));
+    box(x, y, 8, 24, "#514992");
+    box(x + 1, y - 2, 6, 2, "#514992");
+    box(x + 2, y + 3, 2, 2, cream);
+  }
+  for (let n = 0; n < 3; n++) {
+    let y = 42 + 8 * n;
+    box(24, y - 7, 2, 10, navy);
+    box(20 - n, y, 10 + 2 * n, 8, navy);
+    box(17 - n * 2, y + 3, 16 + n * 4, 2, navy);
+    box(15 - n * 2, y + 2, 20 + n * 4, 1, navy);
+    box(23, y + 6, 4, 2, cream);
+  }
+  for (let x = 0; x < 160; x++) {
+    let y = 68 + Math.floor(Math.abs(80 - x) * 0.12);
+    box(x, y, 1, 17, navy);
+    box(x, y, 1, 2, "#464083");
+    if (x % 7 == 0) box(x, y + 3, 1, 15, "#393367");
+  }
+  const sprite = [
+    "  ##           ##  ",
+    "  #b##       ##b#  ",
+    "  #bp#######ppbb#  ",
+    "  #bbbbbbbbbbbbb#  ",
+    " ##bbbbbbbbbbbbb## ",
+    " #rrrrrrrwwrrrrrr# ",
+    " #rrrrrrwrrwrrrrr# ",
+    " #bbbbbbbbbbbbbbb# ",
+    " #bwwwwwwwwwwwwwb# ",
+    " #bwww#wwwww#wwwb# ",
+    " #bwww#wwpww#wwwb# ",
+    " ##bwwwwwwwwwwwb## ",
+    "  ##bbbbbbbbbbb##  ",
+    "    #rrrrrrrrr#    ",
+    "   ##bbbrwbbbb##   ",
+    "  #bb#bbbrbbb#bb#  ",
+    "  #ww#bbbbbbb#ww#  ",
+    "  ###bb#####bb###  ",
+    "    ####   ####    ",
+  ];
+  for (let x = 0; x < 25; x++) {
+    let y = Math.round(43 + Math.sin(x / 5) * 3);
+    box(43 + x, y, 1, 4, pink);
+    box(43 + x, y + 4, 1, 1, "#bc3d6d");
+  }
+  for (let i = 0; i < 16; i++) box(98 + Math.min(i, 11), 62 - i, 5, 5, navy);
+  sprite.forEach((r, y) =>
+    [...r].forEach((v, x) => {
+      if (v != " ")
+        box(
+          51 + x * 3,
+          14 + y * 3,
+          3,
+          3,
+          {
+            "#": "#1e1a44",
+            b: "#393467",
+            w: "#fff4dd",
+            p: "#f09096",
+            r: "#ff5568",
+          }[v],
+        );
+    }),
+  );
+}
+function render() {
+  $("nav").innerHTML =
+    '<div class="logo"><svg viewBox="0 0 40 42"><path fill="#6952e8" d="M2 6 20 0l18 6v14q-2 14-18 21Q4 34 2 20Z"/><path d="m10 19 7 7 13-14" fill="none" stroke="white" stroke-width="4"/></svg>セキュリティ道場</div>' +
+    ["ドリル", "四択模試", "学習記録"]
+      .map((l, i) => btn(icon(i) + l, "go(" + i + ")", s.mode == i ? "on" : ""))
+      .join("");
+  $("play").innerHTML = [drill, exam, stats][s.mode]();
+  let d = s.days[day()] || { n: 0, k: 0 },
+    n = s.t.reduce((v, t) => v + t.seen.length, 0);
+  $("side").innerHTML =
+    '<div class="card hero"><canvas width="160" height="84" id="art" aria-label="月夜の屋根に立つ忍者猫"></canvas><div class="pad"><h2>今日の稽古</h2><div class="metrics">' +
+    [
+      ["回答数", d.n, "問"],
+      ["正解率", d.n ? Math.round((100 * d.k) / d.n) : "–", "%"],
+      ["連続正解", d.n ? s.combo : 0, "問"],
+    ]
+      .map(
+        ([l, x, u]) =>
+          "<div><small>" +
+          l +
+          '</small><br><b class="num">' +
+          x +
+          "</b> " +
+          u +
+          "</div>",
+      )
+      .join("") +
+    '</div></div></div><div class="card pad">' +
+    row("<h2>ドリルの進捗</h2>", btn("詳細 →", "go(2)", "link")) +
+    '<div class="space">' +
+    row(
+      '<span><b class="num">' +
+        n +
+        "</b> <small>/ " +
+        total +
+        " 問</small></span>",
+      "<b>" + Math.floor((n * 100) / total) + "%</b>",
+    ) +
+    track(n, total) +
+    "</div>" +
+    row(
+      "習得テーマ",
+      "<b>" + ids.filter(learn).length + " / " + B.length + "</b>",
+    ) +
+    '<div class="item">' +
+    row("苦手テーマ", "<b>" + weak().length + " 件</b>") +
+    btn(icon(6) + "苦手を復習", "filter(-1)", "wide", !weak().length) +
+    "</div></div>";
+  art();
+  save();
+}
+document.addEventListener("keydown", (e) => {
+  if (
+    e.repeat ||
+    e.ctrlKey ||
+    e.metaKey ||
+    e.altKey ||
+    e.target.tagName == "SELECT" ||
+    s.mode != 0 ||
+    !s.q
+  )
+    return;
+  if (e.key == "ArrowLeft") answer("+");
+  else if (e.key == "ArrowRight") answer("-");
+  else if (e.key.toLowerCase() == "f") flag();
+  else if (e.key == "Enter" && s.q.a) next();
+  else return;
+  e.preventDefault();
+});
+render();
