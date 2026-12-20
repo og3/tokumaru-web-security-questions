@@ -78,6 +78,173 @@ while (s.t.length < B.length)
   s.t.push({ seen: [], win: [], weak: false, last: -1 });
 s.bookScores ??= [];
 s.bookMode ??= !examSize(false) && !!examSize(true);
+// 履歴は数値と短い記号だけを保存し、問題文は書き出す時に結合する。
+const maxHistory = 20000;
+s.coach ??= {
+  since: new Date().toISOString(),
+  priorDrills: s.n,
+  priorExams: { main: s.scores.length, book: s.bookScores.length },
+  dropped: 0,
+  log: [],
+};
+function record(entry) {
+  const c = s.coach;
+  c.log.push(entry);
+  if (c.log.length > maxHistory) {
+    c.log.shift();
+    c.dropped++;
+  }
+}
+function choose(p, j) {
+  const m = s.m;
+  if (!m || m.end || m.p !== p) return;
+  (m.first ??= {})[p] ??= m.a[p] ?? j;
+  (m.at ??= {})[p] = Date.now();
+  m.a[p] = j;
+  render();
+}
+function dateOf(n) {
+  return new Date(n * 86400000).toISOString().slice(0, 10);
+}
+function report() {
+  const { log, ...coverage } = s.coach;
+  const questions = Object.create(null);
+  const topics = B.map(
+    ([chapter, title, prompt, items, explanation, source, course], i) => {
+      const t = s.t[i];
+      const id = window.bank.topicIds[i];
+      items.forEach((item, j) => {
+        if (t.seen.includes(j))
+          questions[id + "/" + (j + 1)] = {
+            topic: id,
+            prompt,
+            text: item.slice(1),
+            answer: item[0] == "+" ? "○" : "×",
+            explanation,
+            attempts: t.counts?.[j] ?? null,
+          };
+      });
+      return {
+        id,
+        chapter,
+        title,
+        course,
+        source,
+        total: items.length,
+        seen: t.seen.length,
+        weak: t.weak,
+        mastered: learn(i),
+      };
+    },
+  );
+  const history = log.map(
+    ([time, d, type, i, j, a, flag, n, order, first, at], index) => {
+      const base = {
+        sequence: coverage.dropped + index + 1,
+        date: dateOf(d),
+        unsure: !!flag,
+      };
+      if (type === 0) {
+        const id = topics[i].id + "/" + (j + 1);
+        const selected = a === "+" ? "○" : "×";
+        return {
+          ...base,
+          mode: "drill",
+          answeredAt: new Date(time).toISOString(),
+          id,
+          attempt: n,
+          selected,
+          correct: selected === questions[id].answer,
+        };
+      }
+      const [topic, question, choices, explanation, course] = M[i];
+      const id = "exam-" + (i + 1);
+      questions[id] = {
+        topic: topics[topic].id,
+        course,
+        question,
+        choices,
+        answer: choices[0],
+        explanation,
+      };
+      return {
+        ...base,
+        mode: "exam",
+        exam: course + "-" + n,
+        gradedAt: new Date(time).toISOString(),
+        lastSelectedAt: at ? new Date(at).toISOString() : null,
+        position: j + 1,
+        id,
+        displayOrder: order.map((k) => choices[k]),
+        firstSelected: choices[first] ?? null,
+        selected: choices[a],
+        correct: a === 0,
+      };
+    },
+  );
+  return {
+    schema: "security-dojo.study.v1",
+    exportedAt: new Date().toISOString(),
+    bankVersion: version,
+    coverage,
+    notes: [
+      "累計には履歴の記録開始前も含みます。履歴と合算しないでください。",
+      "ドリルのattemptは同一設問の累計回答回数です。別の教材での既習経験は判定できません。",
+      "模試は採点時に確定した回答のみです。dateは端末での回答日または採点日、時刻はUTCです。",
+      "unsureは迷った印の有無です。未記入でも自信があったとは限りません。",
+    ],
+    cumulative: {
+      drills: s.n,
+      dailyDrills: Object.entries(s.days).map(([d, x]) => ({
+        date: dateOf(+d),
+        answers: x.n,
+        correct: x.k,
+      })),
+      exams: {
+        main: { total: examSize(false), scores: s.scores },
+        book: { total: examSize(true), scores: s.bookScores },
+      },
+    },
+    topics,
+    questions,
+    history,
+  };
+}
+function exportStudy() {
+  const status = $("exportStatus");
+  try {
+    const blob = new Blob([JSON.stringify(report(), null, 2)], {
+      type: "application/json;charset=utf-8",
+    });
+    const link = document.createElement("a");
+    link.download = "security-dojo-study-" + dateOf(day()) + ".json";
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+    status.textContent =
+      "保存先を確認してください。共有する場合は、このJSONだけを添付してください。";
+  } catch (e) {
+    status.textContent = "出力できませんでした。" + e.message;
+  }
+}
+function exportCard() {
+  const c = s.coach;
+  return (
+    '<div class="card"><h2>学習データの書き出し</h2><p>累計成績と、更新後の回答履歴 ' +
+    c.log.length.toLocaleString("ja-JP") +
+    " 件を保存します。問題文・選んだ答え・正解・迷った印を含みます。</p>" +
+    btn("学習データをエクスポート（JSON）", "exportStudy()", "primary") +
+    '<p><small id="exportStatus" role="status">外部への自動送信はありません。模試は採点後に記録します。' +
+    (c.dropped
+      ? "古い履歴 " + c.dropped + " 件は集計のみです。"
+      : "履歴は直近2万件までです。") +
+    "</small></p></div>"
+  );
+}
+
 function save() {
   try {
     localStorage.setItem(key, JSON.stringify(s));
@@ -171,6 +338,7 @@ function answer(a) {
       delete t.due;
     } else if (t.weak) t.due = s.n + 3;
   }
+  record([Date.now(), day(), 0, q.i, q.j, a, +!!q.flag, t.counts[q.j]]);
   s.round.push(q);
   render();
 }
@@ -361,8 +529,24 @@ function grade() {
   let m = s.m;
   if (m.end || Object.keys(m.a).length < m.order.length) return;
   m.end = true;
+  const graded = Date.now(),
+    date = day(),
+    num = (s.bookMode ? s.bookScores : s.scores).length + 1;
   m.score = 0;
   m.order.forEach((v, i) => {
+    record([
+      graded,
+      date,
+      1,
+      v,
+      i,
+      m.a[i],
+      +!!m.flags[i],
+      num,
+      m.choices[i],
+      m.first?.[i] ?? null,
+      m.at?.[i] ?? null,
+    ]);
     if (m.a[i] == 0) m.score++;
     if (m.a[i] != 0 || m.flags[i]) {
       mark(s.t[M[v][0]]);
@@ -462,7 +646,7 @@ function exam() {
       .map((j, i) =>
         btn(
           "ABCD"[i] + "　" + esc(a[2][j]),
-          "s.m.a[" + p + "]=" + j + ";render()",
+          "choose(" + p + "," + j + ")",
           "choice " + (m.a[p] == j ? "on" : ""),
         ),
       )
@@ -507,6 +691,7 @@ function stats() {
     .reduce((n, t) => n + t.seen.length, 0);
   return (
     "<h1>学習記録</h1>" +
+    exportCard() +
     (bookTotal
       ? '<div class="card">' +
         row(

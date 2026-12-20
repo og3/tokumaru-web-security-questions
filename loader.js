@@ -86,6 +86,7 @@ function parseBank(data) {
     ];
   });
   return {
+    topicIds: data.topics.map((t) => t.id),
     topics,
     exams,
     chapters: data.chapters || {},
