@@ -4,7 +4,13 @@ const total = B.reduce((v, b) => v + b[3].length, 0),
   bookTotal = B.reduce((v, b) => v + (b[6] == "book" ? b[3].length : 0), 0);
 const examSize = (book) =>
   M.filter((m) => m[4] == (book ? "book" : "main")).length;
-const goal = (i) => Math.min(3, B[i][3].length);
+const detail = window.bank.detail;
+const focusTopic = i => !!detail[i].tip;
+const goal = i => Math.min(focusTopic(i) ? 4 : 3, B[i][3].length);
+const angle = (i,j) => detail[i].questions[j]?.angle || j;
+const passed = (i,t) => new Set(t.win.map(j => angle(i,j))).size;
+const countToday = t => t.date === day() ? t.today : 0;
+const available = i => countToday(s.t[i]) < 5;
 const $ = (id) => document.getElementById(id),
   esc = (s) =>
     String(s)
@@ -60,6 +66,30 @@ const btn = (label, fn, cl = "", off = false) =>
 let s;
 try {
   s = JSON.parse(localStorage.getItem(key));
+  // Only migrate the original v1 bank. All original indices are preserved.
+  if (!s && version === "2" && B.length === 121) {
+    const old = JSON.parse(localStorage.getItem(key.slice(0,-1)+"1"));
+    const original = JSON.stringify([window.bank.topicIds.slice(0,120)
+      .map((id,i)=>[id,5,B[i][6]]), JSON.parse(layout)[1]]);
+    if (old?.layout === original) {
+      s = old;
+      s.layout = layout;
+      s.t.forEach((t,i)=>{
+        if(t.counts) while(t.counts.length<B[i][3].length) t.counts.push(0);
+        if(t.weak || t.win.length) t.tom = Math.min(t.tom ?? day()+1,day()+1);
+        if(t.win.length) t.started=day();
+        if(!t.weak) delete t.due;
+      });
+      for(const [,date,type,i] of s.coach?.log || []) {
+        if(type===0 && date===day()){
+          const t=s.t[i];
+          t.today=countToday(t)+1;
+          t.date=date;
+        }
+      }
+      if(s.q && !s.q.a && !available(s.q.i)) s.q=null;
+    }
+  }
 } catch {}
 if (s?.layout !== layout) s = null;
 s ??= {
@@ -120,7 +150,9 @@ function report() {
             prompt,
             text: item.slice(1),
             answer: item[0] == "+" ? "○" : "×",
-            explanation,
+            angle: detail[i].questions[j].angle,
+            tip: detail[i].tip,
+            explanation: detail[i].questions[j].why || explanation,
             attempts: t.counts?.[j] ?? null,
           };
       });
@@ -134,6 +166,7 @@ function report() {
         seen: t.seen.length,
         weak: t.weak,
         mastered: learn(i),
+        nextReview: s.t[i].tom ? dateOf(s.t[i].tom) : null,
       };
     },
   );
@@ -254,58 +287,47 @@ function save() {
   }
 }
 const weak = () => ids.filter((i) => s.t[i].weak),
-  learn = (i) => s.t[i].win.length >= goal(i) && !s.t[i].weak,
+  learn = (i) => !!s.t[i].mastered && !s.t[i].weak,
   range = () =>
     ids.filter(
-      (i) =>
+      (i) => available(i) && (
         !s.filter ||
         (s.filter == 99
           ? B[i][6] == "book"
-          : s.filter < 0
+          : s.filter == -2 ? focusTopic(i) : s.filter < 0
             ? s.t[i].weak
-            : B[i][0] == s.filter),
+            : B[i][0] == s.filter)),
     );
-// 苦手テーマと未回答の問題を優先する。
-function draw() {
-  let pool = range();
-  if (!pool.length) return;
-  let due = pool
-    .filter((i) => s.t[i].due <= s.n || s.t[i].tom <= day())
-    .sort((a, b) => s.t[a].last - s.t[b].last);
-  let avail = pool.filter((i) => !s.recent.includes(i) && !(s.t[i].due > s.n));
-  if (!avail.length) avail = pool.filter((i) => i != s.recent.at(-1));
-  if (!avail.length) avail = pool;
-  let pr = avail.map((i) => {
-      let t = s.t[i];
-      return t.seen.length < B[i][3].length
-        ? (B[i][3].length - t.seen.length) * 5 + (!learn(i) ? 2 : 0)
-        : -(t.times || B[i][3].length) + (!learn(i) ? 1 : 0);
-    }),
-    top = Math.max(...pr);
-  let i = due[0] ?? pick(avail.filter((v, k) => pr[k] == top)),
-    t = s.t[i],
-    opts = B[i][3]
-      .map((_, j) => j)
-      .filter(
-        (j) => j !== t.prev && (t.win.length >= goal(i) || !t.win.includes(j)),
-      );
-  if (!opts.length)
-    opts = B[i][3]
-      .map((_, j) => j)
-      .filter((j) => j !== t.prev || B[i][3].length == 1);
-  let fresh = opts.filter((j) => !t.seen.includes(j));
-  let least = Math.min(...opts.map((j) => t.counts?.[j] || 0));
-  s.q = {
-    i,
-    j: pick(
-      fresh.length ? fresh : opts.filter((j) => (t.counts?.[j] || 0) == least),
-    ),
-    retry: t.weak,
-    flag: false,
-  };
+// Prioritize scheduled recall, then unseen items. A narrow filter may shorten spacing.
+function bestOf(items,score){
+  const scores=items.map(score), best=Math.max(...scores);
+  return pick(items.filter((_,k)=>scores[k]===best));
+}
+function draw(){
+  const pool=range();
+  if(!pool.length) return;
+  const spaced=pool.filter(i=>!s.recent.includes(i) && !(s.t[i].due>s.n));
+  const others=pool.filter(i=>i!==s.recent.at(-1));
+  const i=bestOf(spaced.length?spaced:others.length?others:pool,i=>{
+    const t=s.t[i];
+    if(t.tom<=day() && (t.weak||learn(i)||passed(i,t)>=goal(i))) return 50000-t.last/(s.n+1);
+    if(t.due<=s.n) return 40000-t.last/(s.n+1);
+    if(t.tom>day() && (learn(i)||passed(i,t)>=goal(i))) return -1000-countToday(t);
+    return (t.seen.length<B[i][3].length?100:0)
+      + (focusTopic(i)?5:0) + (t.tom<=day()?2:0) - 10*countToday(t) - (t.times||0)/100;
+  });
+  const t=s.t[i], known=new Set(t.win.map(j=>angle(i,j)));
+  const j=bestOf(B[i][3].map((_,k)=>k),k=>
+    (k!==t.prev?10000:0) + (angle(i,k)!==angle(i,t.prev)?1000:0)
+    + (!known.has(angle(i,k))?100:0) + (!t.seen.includes(k)?10:0)
+    - Math.min(9,t.counts?.[k]||0));
+  s.q={i,j,retry:t.weak||t.tom<=day(),flag:false};
 }
 function mark(t) {
   t.weak = true;
+  t.mastered=false;
+  delete t.started;
+  t.interval=0;
   t.win = [];
   t.due = s.n + 3;
   t.tom = day() + 1;
@@ -314,6 +336,8 @@ function answer(a) {
   let q = s.q;
   if (!q || q.a || s.done) return;
   let t = s.t[q.i];
+  t.today=countToday(t)+1;
+  t.date=day();
   s.n++;
   q.a = a;
   q.ok = B[q.i][3][q.j][0] == a;
@@ -331,12 +355,20 @@ function answer(a) {
   s.recent = [...s.recent, q.i].slice(-3);
   if (!q.ok || q.flag) mark(t);
   else {
-    if (t.tom <= day()) delete t.tom;
-    if (!t.win.includes(q.j) && t.win.length < goal(q.i)) t.win.push(q.j);
-    if (t.win.length >= goal(q.i)) {
-      t.weak = !!t.tom;
-      delete t.due;
-    } else if (t.weak) t.due = s.n + 3;
+    t.started ??= day();
+    if(!t.win.includes(q.j)) t.win.push(q.j);
+    delete t.due;
+    if(passed(q.i,t)>=goal(q.i) && day()>t.started){
+      if(!t.mastered || t.tom<=day()){
+        t.interval=t.mastered?7:3;
+        t.tom=day()+t.interval;
+      }
+      t.mastered=true;
+      t.weak=false;
+    } else {
+      t.tom=day()+1;
+      if(t.weak && passed(q.i,t)<goal(q.i)) t.due=s.n+3;
+    }
   }
   record([Date.now(), day(), 0, q.i, q.j, a, +!!q.flag, t.counts[q.j]]);
   s.round.push(q);
@@ -385,12 +417,12 @@ function drill() {
       "<h1>" +
         (s.filter == 99
           ? "書籍編 ○×"
-          : s.filter < 0
+          : s.filter == -2 ? "応用ドリル" : s.filter < 0
             ? "苦手を復習"
             : "○×ドリル") +
         "</h1>",
       '<select aria-label="出題範囲" onchange="filter(this.value)">' +
-        [0, ...chapters, ...(bookTotal ? [99] : []), -1]
+        [0, ...chapters, ...(bookTotal ? [99] : []), -2, -1]
           .map(
             (c, i) =>
               '<option value="' +
@@ -402,7 +434,7 @@ function drill() {
                 ? "全章ランダム"
                 : c == 99
                   ? "書籍編 " + bookTotal + "問"
-                  : c < 0
+                  : c == -2 ? "応用ドリル" : c < 0
                     ? "苦手を復習"
                     : "第" + c + "章　" + names[i - 1]) +
               "</option>",
@@ -419,14 +451,14 @@ function drill() {
           " / " +
           s.round.length +
           " 問正解"
-        : "復習する問題はありません") +
+        : "この範囲の出題は終了です") +
       "</h1><p>現在の苦手テーマは " +
       weak().length +
-      " 件です。</p>" +
+      " 件です。</p>" + (!range().length ? "<p>対象なし、または本日の上限（各テーマ5問）です。</p>" : "") +
       btn(
-        "次の10問へ",
+        range().length ? "次の10問へ" : "全章に戻る",
         "filter(" + (range().length ? s.filter : 0) + ")",
-        "primary wide",
+        "primary wide", !s.filter && !range().length,
       ) +
       s.round
         .map(
@@ -485,9 +517,10 @@ function drill() {
         "　答えは " +
         label +
         "</strong><p>" +
-        esc(ex) +
+        (detail[q.i].tip ? "<b>覚えどころ</b>　"+esc(detail[q.i].tip)+"</p><p><b>"+esc(detail[q.i].questions[q.j].angle)+"</b>　" : "") +
+        esc(detail[q.i].questions[q.j].why || ex) +
         "</p><small>" +
-        esc(B[q.i][5]) +
+        esc(q.j>=5 || window.bank.topicIds[q.i]==="t121" ? "追加演習" : B[q.i][5]) + " ・ 本日 "+countToday(s.t[q.i])+"/5問" +
         "</small><br>" +
         (!q.ok || q.flag ? "<b>別の問題で復習します</b>" : "") +
         "</div>" +
@@ -735,7 +768,7 @@ function stats() {
           "章　" +
           esc(B[i][1]) +
           "　" +
-          s.t[i].win.length +
+          passed(i,s.t[i]) +
           "/" +
           goal(i) +
           " " +
@@ -912,6 +945,7 @@ function render() {
     '<div class="item">' +
     row("苦手テーマ", "<b>" + weak().length + " 件</b>") +
     btn(icon(6) + "苦手を復習", "filter(-1)", "wide", !weak().length) +
+    btn("応用ドリル　5つの角度", "filter(-2)", "wide focus") +
     "</div></div>";
   art();
   save();

@@ -86,6 +86,7 @@ function parseBank(data) {
     ];
   });
   return {
+    detail: data.topics.map(t => ({tip:t.tip, questions:t.questions})),
     topicIds: data.topics.map((t) => t.id),
     topics,
     exams,
@@ -99,12 +100,12 @@ function parseBank(data) {
 }
 async function loadQuestions() {
   try {
-    const response = await fetch("./questions.json", { cache: "no-cache" });
+    const response = await fetch("./questions.json?rev=2", { cache: "no-cache" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const bank = parseBank(await response.json());
     window.bank = bank;
     const script = document.createElement("script");
-    script.src = "./app.js";
+    script.src = "./app.js?rev=2";
     script.onerror = () =>
       (document.getElementById("play").textContent =
         "app.js を読み込めませんでした。");

@@ -1,5 +1,5 @@
 {
-  "version": "1",
+  "version": "2",
   "chapters": {
     "1": "脆弱性の基礎",
     "3": "HTTP・ブラウザ",
@@ -80,27 +80,68 @@
       "questions": [
         {
           "text": "Cookieの送信対象となるホストの範囲を指定する属性はDomainである。",
-          "answer": true
+          "answer": true,
+          "angle": "基本",
+          "why": "Domainは送信先ホストを決めます。"
         },
         {
           "text": "Path属性を指定すると、Cookieを共有するサブドメインの範囲が決まる。",
-          "answer": false
+          "answer": false,
+          "angle": "比較",
+          "why": "Pathが見るのはホスト名の後のパスです。"
         },
         {
           "text": "Secure属性が付いたCookieは、通常の公開サイトへの平文のHTTP通信では送信されない。",
-          "answer": true
+          "answer": true,
+          "angle": "動作",
+          "why": "Secureは通常の平文HTTPへの送信を抑えます。"
         },
         {
           "text": "HttpOnly属性を指定すると、Cookieの送信先がHTTPSのURLに限定される。",
-          "answer": false
+          "answer": false,
+          "angle": "限界",
+          "why": "HTTPSに制限する属性はSecureです。"
         },
         {
           "text": "Cookieを発行したホストに送信先を限定するには、Domain属性に親ドメインを指定する。",
-          "answer": false
+          "answer": false,
+          "angle": "目的",
+          "why": "親ドメインを指定すると兄弟ホストにも範囲が広がります。"
+        },
+        {
+          "text": "Secureは保存時にCookieの値を暗号化する属性である。",
+          "answer": false,
+          "angle": "基本",
+          "why": "Secureは送信に使う接続を制限します。"
+        },
+        {
+          "text": "SecureとHttpOnlyの両方が付いたCookieも、条件を満たすHTTPSの画面遷移で送信される。",
+          "answer": true,
+          "angle": "動作",
+          "why": "HttpOnlyはブラウザが行う送信を妨げません。"
+        },
+        {
+          "text": "同一ホストで注文画面向けCookieの送信先を/orders配下に絞るにはPathを使う。",
+          "answer": true,
+          "angle": "目的",
+          "why": "PathはURLのパスと照合されます。"
+        },
+        {
+          "text": "Pathで管理画面を指定すると、そのパスの認可チェックもブラウザが行う。",
+          "answer": false,
+          "angle": "限界",
+          "why": "操作権限はサーバー側で検証します。"
+        },
+        {
+          "text": "Max-Ageは有効期間を秒数で指定し、Expiresは日時で指定する。",
+          "answer": true,
+          "angle": "比較",
+          "why": "両方が有効ならMax-Ageが優先されます。"
         }
       ],
       "explanation": "Domainはホスト、Pathはパスを指定します。発行ホストだけに送る場合はDomainを省略します。Secureは通信経路、HttpOnlyはJavaScriptからの読み取りを制限します。",
-      "source": "参考　PRIME STUDY 模擬試験1 第3問"
+      "source": "参考　PRIME STUDY 模擬試験1 第3問",
+      "tip": "送信範囲はDomainとPath、通信の保護はSecure、JSからの参照制限はHttpOnlyです。"
     },
     {
       "id": "t004",
@@ -483,27 +524,68 @@
       "questions": [
         {
           "text": "Web APIの応答を別オリジンのJavaScriptに読み取らせる場合、API側が許可するオリジンを指定する。",
-          "answer": true
+          "answer": true,
+          "angle": "目的",
+          "why": "データを返すAPIが許可を示します。"
         },
         {
           "text": "CORSによる許可は、JavaScriptを配信する側が自分のページに付けるレスポンスヘッダーで決まる。",
-          "answer": false
+          "answer": false,
+          "angle": "比較",
+          "why": "呼び出す画面が自分で共有許可を出すことはできません。"
         },
         {
           "text": "CORSのレスポンスヘッダーを確認し、呼び出し元のJavaScriptに応答を渡すか判断するのはブラウザである。",
-          "answer": true
+          "answer": true,
+          "angle": "基本",
+          "why": "応答の許可を確認してJSに渡すのはブラウザです。"
         },
         {
           "text": "CORSを設定すると、許可されていないオリジンからのリクエストはすべてサーバーに届く前に拒否される。",
-          "answer": false
+          "answer": false,
+          "angle": "動作",
+          "why": "単純リクエストは先に送られることがあります。"
         },
         {
           "text": "CORSで許可したオリジンから届いた要求については、API側で利用者の権限を確認する必要がなくなる。",
-          "answer": false
+          "answer": false,
+          "angle": "限界",
+          "why": "許可したオリジンの利用者にも権限の違いがあります。"
+        },
+        {
+          "text": "CORSはAPIが接続を許可するクライアントのIPアドレスを指定する仕組みである。",
+          "answer": false,
+          "angle": "基本",
+          "why": "許可の単位はオリジンです。"
+        },
+        {
+          "text": "別オリジンへの単純なGETで、APIにアクセスログが残っても呼び出し元のJSが本文を読めない場合がある。",
+          "answer": true,
+          "angle": "動作",
+          "why": "送信後にブラウザが応答の共有を拒否できます。"
+        },
+        {
+          "text": "画面AからAPI Bの結果を読むため、AのHTML応答にBを許可するAccess-Control-Allow-Originを付ける。",
+          "answer": false,
+          "angle": "目的",
+          "why": "BのAPI応答で呼び出し元Aを許可します。"
+        },
+        {
+          "text": "APIに直接接続するコマンドラインのクライアントは、ブラウザのCORS制限を受けずに応答を取得できる。",
+          "answer": true,
+          "angle": "限界",
+          "why": "API独自の認証や認可は別に必要です。"
+        },
+        {
+          "text": "プリフライトが拒否された場合と違い、単純リクエストでは応答を読めなくても更新が済んでいる可能性がある。",
+          "answer": true,
+          "angle": "比較",
+          "why": "更新処理にはCSRF対策も必要です。"
         }
       ],
       "explanation": "呼び出されるAPIが許可条件を応答で示し、ブラウザが読み取りを制御します。サーバーでの認可とは別の仕組みです。",
-      "source": "参考　PRIME STUDY 模擬試験1 第16問"
+      "source": "参考　PRIME STUDY 模擬試験1 第16問",
+      "tip": "Originは要求元、許可を示すのはAPIの応答、読み取りを制御するのはブラウザです。"
     },
     {
       "id": "t017",
@@ -638,27 +720,68 @@
       "questions": [
         {
           "text": "URLのフラグメントをJavaScriptが取得し、HTMLとして挿入するとXSSの原因になり得る。",
-          "answer": true
+          "answer": true,
+          "angle": "基本",
+          "why": "フラグメントをHTMLに変換する箇所が問題です。"
         },
         {
           "text": "DOM Based XSSでは、攻撃に使われる値がサーバーから返されたHTMLに含まれている必要がある。",
-          "answer": false
+          "answer": false,
+          "angle": "比較",
+          "why": "ページのJSが後から値を読み取る経路があります。"
         },
         {
           "text": "初期表示のHTMLに問題がなくても、表示後のDOM操作によってXSSが発生する場合がある。",
-          "answer": true
+          "answer": true,
+          "angle": "動作",
+          "why": "初期表示後の書き換え処理も確認します。"
         },
         {
           "text": "URLのフラグメントはサーバーへ送信されないため、ブラウザ内でのXSSの原因にはならない。",
-          "answer": false
+          "answer": false,
+          "angle": "限界",
+          "why": "サーバーに届かない値もブラウザ内のJSは取得できます。"
         },
         {
           "text": "別のウィンドウから受信したメッセージも、DOMへの出力方法によってはXSSの原因になる。",
-          "answer": true
+          "answer": true,
+          "angle": "動作",
+          "why": "メッセージの送信元と出力先の両方を確認します。"
+        },
+        {
+          "text": "DOM Based XSSの分類基準は、入力がデータベースに保存されることである。",
+          "answer": false,
+          "angle": "基本",
+          "why": "ブラウザ側の処理で危険なDOM操作が行われる点に注目します。"
+        },
+        {
+          "text": "検索画面がlocation.hashの値を加工してinnerHTMLに渡す場合、サーバーのログにその値がなくても調査対象になる。",
+          "answer": true,
+          "angle": "動作",
+          "why": "フラグメントは通常のHTTP要求に入りません。"
+        },
+        {
+          "text": "見出し要素に検索語を文字として表示する場合、textContentに代入する。",
+          "answer": true,
+          "angle": "目的",
+          "why": "見出し内のテキストとして扱われます。"
+        },
+        {
+          "text": "初期HTMLのテンプレートを自動エスケープすれば、表示後にJSがURLから読み取った値も保護される。",
+          "answer": false,
+          "angle": "限界",
+          "why": "表示後の代入先は別に確認します。"
+        },
+        {
+          "text": "同じ文字列をdivに入れる場合、innerHTMLとtextContentはタグの解釈が同じである。",
+          "answer": false,
+          "angle": "比較",
+          "why": "innerHTMLはHTMLとして解析します。"
         }
       ],
       "explanation": "ブラウザ内のJavaScriptが受け取った値をHTMLとして解釈させる場合があります。サーバーの応答だけを調べても見落とし得ます。",
-      "source": "参考　PRIME STUDY 模擬試験1 第21問"
+      "source": "参考　PRIME STUDY 模擬試験1 第21問",
+      "tip": "ブラウザで取り込んだ値を、どこでHTMLとして解釈するか追います。"
     },
     {
       "id": "t022",
@@ -762,27 +885,68 @@
       "questions": [
         {
           "text": "JSONPは、別オリジンから取得したデータを含むJavaScriptをscript要素で読み込む仕組みを利用する。",
-          "answer": true
+          "answer": true,
+          "angle": "基本",
+          "why": "応答をスクリプトとして実行し、関数へ値を渡します。"
         },
         {
           "text": "JSONPの応答に含まれるJavaScriptは、データの配信元のオリジンの権限で実行される。",
-          "answer": false
+          "answer": false,
+          "angle": "動作",
+          "why": "実行するのは読み込んだページの環境です。"
         },
         {
           "text": "JSONPで個人情報を返す場合、別サイトから読み込まれてその内容が漏れるおそれがある。",
-          "answer": true
+          "answer": true,
+          "angle": "限界",
+          "why": "認証情報が送られた場合に個人別データを渡す危険があります。"
         },
         {
           "text": "JSONPのコールバック関数名を固定すると、その関数を定義できるサイトも限定される。",
-          "answer": false
+          "answer": false,
+          "angle": "比較",
+          "why": "第三者のページでも同じ名前の関数を用意できます。"
         },
         {
           "text": "JSONPの応答を読み込むには、配信側がAccess-Control-Allow-Originで呼び出し元を許可する必要がある。",
-          "answer": false
+          "answer": false,
+          "angle": "目的",
+          "why": "従来のscript要素での読み込みは通常のCORSによる応答共有とは異なります。"
+        },
+        {
+          "text": "JSONPの応答には、データを引数に取る関数呼び出しを含められる。",
+          "answer": true,
+          "angle": "基本",
+          "why": "読み込んだページで関数を実行します。"
+        },
+        {
+          "text": "応答がshow(data)の形式でも、関数名を固定するとブラウザは通常のJSONとして解析する。",
+          "answer": false,
+          "angle": "動作",
+          "why": "固定した名前も関数呼び出しの一部です。"
+        },
+        {
+          "text": "個人別情報の共有先を絞るため、JSONPを廃止し、認可付きJSON APIで必要なオリジンをCORSで許可する。",
+          "answer": true,
+          "angle": "目的",
+          "why": "認可とブラウザへの読み取り許可を分けます。"
+        },
+        {
+          "text": "Cookieが送信される条件なら、第三者のサイトが同名のコールバックを用意して内容を受け取れる場合がある。",
+          "answer": true,
+          "angle": "限界",
+          "why": "関数名の一致でページの身元は確認できません。"
+        },
+        {
+          "text": "通常のJSONとJSONPは、どちらもJSON.parseで応答全体をそのまま処理できる。",
+          "answer": false,
+          "angle": "比較",
+          "why": "関数呼び出しはJSONの文法に含まれません。"
         }
       ],
       "explanation": "通常のscript要素で読み込んだコードは読み込み先のページで実行されます。他のページでも同名の関数を用意できます。CORSでJSONを取得する方式とは異なります。",
-      "source": "参考　PRIME STUDY 模擬試験1 第25問"
+      "source": "参考　PRIME STUDY 模擬試験1 第25問",
+      "tip": "JSONPの応答は読み込み先のページで実行されるコードです。関数名はアクセス権を表しません。"
     },
     {
       "id": "t026",
@@ -855,27 +1019,68 @@
       "questions": [
         {
           "text": "外部の配信元でJavaScriptが改ざんされると、それを読み込む複数のサイトが影響を受ける場合がある。",
-          "answer": true
+          "answer": true,
+          "angle": "限界",
+          "why": "複数のサイトが同じファイルを信頼しているためです。"
         },
         {
           "text": "外部のJavaScriptは、script要素で読み込んだページのDOMにはアクセスできない。",
-          "answer": false
+          "answer": false,
+          "angle": "動作",
+          "why": "読み込んだページの環境で動くためDOMを操作できます。"
         },
         {
           "text": "ファイルの内容が固定されている場合、SRIを用いて想定した内容と一致するかをブラウザで検証できる。",
-          "answer": true
+          "answer": true,
+          "angle": "目的",
+          "why": "ブラウザは指定されたハッシュ値と照合します。"
         },
         {
           "text": "外部のJavaScriptをHTTPSで取得すれば、配信元で既に改ざんされていた場合も検知できる。",
-          "answer": false
+          "answer": false,
+          "angle": "比較",
+          "why": "配信元で既に変更された内容もHTTPSで配信できます。"
         },
         {
           "text": "外部スクリプトのURLを固定すれば、同じURLで配信されるファイルの内容も固定される。",
-          "answer": false
+          "answer": false,
+          "angle": "限界",
+          "why": "同じURLの内容は配信者が変更できます。"
+        },
+        {
+          "text": "integrity属性に記録するのは外部ファイルの配信元の証明書番号である。",
+          "answer": false,
+          "angle": "基本",
+          "why": "想定するファイル内容のハッシュ値を指定します。"
+        },
+        {
+          "text": "有効なSRIを設定したファイルの内容が正規更新で変わると、古いハッシュと一致せず実行が止まることがある。",
+          "answer": true,
+          "angle": "動作",
+          "why": "正規の更新でも照合対象は変わります。"
+        },
+        {
+          "text": "配信元での差し替えを検知するため、信頼できる版から計算したハッシュを読み込み側に保持する。",
+          "answer": true,
+          "angle": "目的",
+          "why": "配信された内容と事前の期待値を比べます。"
+        },
+        {
+          "text": "HTMLとintegrity属性まで改変された場合、SRIで元のファイルとの差し替えを検出できないことがある。",
+          "answer": true,
+          "angle": "限界",
+          "why": "照合の基準自体を変えられるためです。"
+        },
+        {
+          "text": "CSPのscript-srcでCDNのホストを許可すると、同じURLのファイルの内容も前回と比較される。",
+          "answer": false,
+          "angle": "比較",
+          "why": "ホスト指定による許可では内容を照合しません。"
         }
       ],
       "explanation": "通常の外部スクリプトはページの権限で動作します。HTTPSは通信経路を保護し、SRIは取得した内容を事前に指定したハッシュ値と照合します。",
-      "source": "参考　PRIME STUDY 模擬試験1 第28問"
+      "source": "参考　PRIME STUDY 模擬試験1 第28問",
+      "tip": "配信元の許可と内容の一致は別の確認です。固定ファイルの照合にはSRIを使います。"
     },
     {
       "id": "t029",
@@ -1072,27 +1277,68 @@
       "questions": [
         {
           "text": "共用端末で個人情報のページがキャッシュされると、後の利用者が内容を閲覧できる場合がある。",
-          "answer": true
+          "answer": true,
+          "angle": "動作",
+          "why": "ログアウト後にも保存された内容が残るおそれがあります。"
         },
         {
           "text": "Cache-Controlにprivateを指定すると、利用者のブラウザにも応答を保存させないことができる。",
-          "answer": false
+          "answer": false,
+          "angle": "比較",
+          "why": "privateは共有キャッシュでの保存を禁止します。"
         },
         {
           "text": "機密情報を含む応答をHTTPキャッシュに保存させたくない場合、no-storeを指定する。",
-          "answer": true
+          "answer": true,
+          "angle": "目的",
+          "why": "no-storeはブラウザを含むHTTPキャッシュに保存しない指定です。"
         },
         {
           "text": "Cache-Controlのno-cacheとno-storeは、いずれも応答の保存自体を禁止する。",
-          "answer": false
+          "answer": false,
+          "angle": "比較",
+          "why": "no-cacheでは保存が可能です。再利用前に検証します。"
         },
         {
           "text": "サーバー上のセッションを破棄すれば、ブラウザに保存された過去のレスポンスも同時に削除される。",
-          "answer": false
+          "answer": false,
+          "angle": "限界",
+          "why": "セッション失効と端末に残る応答の消去は別の操作です。"
+        },
+        {
+          "text": "応答のno-cacheは、保存した応答を再利用する前に検証を求める。",
+          "answer": true,
+          "angle": "基本",
+          "why": "保存してから再検証する運用が可能です。"
+        },
+        {
+          "text": "private付きの応答を受け取ったブラウザは個人用HTTPキャッシュにもその応答を保存できない。",
+          "answer": false,
+          "angle": "動作",
+          "why": "privateが禁止するのは共有キャッシュでの保存です。"
+        },
+        {
+          "text": "共用PCに新しい明細の応答をHTTPキャッシュとして残さない目的で、max-age=0を指定する。",
+          "answer": false,
+          "angle": "目的",
+          "why": "すぐ古くなることと保存禁止は異なります。保存禁止にはno-storeです。"
+        },
+        {
+          "text": "新しい応答にno-storeを付けても、過去の別URLのキャッシュを一括削除する効果はない。",
+          "answer": true,
+          "angle": "限界",
+          "why": "その応答の保存を制限する指定です。"
+        },
+        {
+          "text": "privateとno-cacheを併用すると、ブラウザによる保存は許しつつ再利用前に検証を求められる。",
+          "answer": true,
+          "angle": "比較",
+          "why": "保存場所の制限と再利用条件は併用できます。"
         }
       ],
       "explanation": "privateは共有キャッシュへの保存を制限します。no-cacheは再利用前の検証を要求し、no-storeは保存自体を禁止します。ログアウトは別の処理です。",
-      "source": "参考　PRIME STUDY 模擬試験1 第35問"
+      "source": "参考　PRIME STUDY 模擬試験1 第35問",
+      "tip": "保存禁止はno-store、再利用前の検証はno-cache、共有キャッシュの保存禁止はprivateです。"
     },
     {
       "id": "t036",
@@ -1351,27 +1597,68 @@
       "questions": [
         {
           "text": "HttpOnly属性の付いたCookieの値を、ページのJavaScriptからdocument.cookieで取得することはできない。",
-          "answer": true
+          "answer": true,
+          "angle": "基本",
+          "why": "document.cookieから該当Cookieが除外されます。"
         },
         {
           "text": "HttpOnly属性の付いたCookieは、JavaScriptのfetchで開始したリクエストには送信されない。",
-          "answer": false
+          "answer": false,
+          "angle": "比較",
+          "why": "JSが通信を開始してもブラウザは条件に合うCookieを付けます。"
         },
         {
           "text": "送信条件を満たすHttpOnly付きCookieは、同一オリジンへの通常のfetchでもブラウザによって送信される。",
-          "answer": true
+          "answer": true,
+          "angle": "動作",
+          "why": "値を読み取れなくても送信はできます。"
         },
         {
           "text": "HttpOnly属性を付けると、XSSによって利用者の権限で更新処理を行われることも防止できる。",
-          "answer": false
+          "answer": false,
+          "angle": "限界",
+          "why": "値を盗まなくてもログイン中の通信を起こせるためです。"
         },
         {
           "text": "HttpOnly属性の付いたCookieが送信された場合、受信側のサーバーはその値を参照できる。",
-          "answer": true
+          "answer": true,
+          "angle": "動作",
+          "why": "受信したサーバーはCookieヘッダーを読めます。"
+        },
+        {
+          "text": "HttpOnlyはレスポンス本文のJavaScriptからの読み取りを禁止する。",
+          "answer": false,
+          "angle": "基本",
+          "why": "対象はCookieの値です。"
+        },
+        {
+          "text": "同一オリジンの画面でCookieの値を取得できなくても、通常のfetchで本人のプロフィールが返ることがある。",
+          "answer": true,
+          "angle": "動作",
+          "why": "条件を満たすセッションCookieは送信されます。"
+        },
+        {
+          "text": "セッションIDをページのスクリプトから直接取り出されにくくするため、Set-CookieにHttpOnlyを付ける。",
+          "answer": true,
+          "angle": "目的",
+          "why": "document.cookieへの露出を抑えます。"
+        },
+        {
+          "text": "HttpOnlyを付けると外部ページからのフォーム送信時にセッションCookieが除外される。",
+          "answer": false,
+          "angle": "限界",
+          "why": "クロスサイト送信の条件にはSameSiteなどが関係します。"
+        },
+        {
+          "text": "Secureを付けたHTTPSページでは、HttpOnlyを省略してもdocument.cookieからの参照が制限される。",
+          "answer": false,
+          "angle": "比較",
+          "why": "Secureは通信方式を制限します。"
         }
       ],
       "explanation": "制限されるのはページのJavaScriptによるCookieの直接参照です。ブラウザが通信に付ける動作や、サーバーによる読み取りは妨げません。",
-      "source": "参考　PRIME STUDY 模擬試験2 第4問"
+      "source": "参考　PRIME STUDY 模擬試験2 第4問",
+      "tip": "JSが値を読む操作と、ブラウザがCookieを送る処理を分けます。"
     },
     {
       "id": "t045",
@@ -1506,27 +1793,68 @@
       "questions": [
         {
           "text": "正規表現 /\\A[A-Z]{1,5}\\z/ は、入力全体が半角英大文字1〜5文字のときに一致する。",
-          "answer": true
+          "answer": true,
+          "angle": "基本",
+          "why": "先頭と末尾を固定し、文字種と長さを指定しています。"
         },
         {
           "text": "正規表現 /[A-Z]{1,5}/ は、入力が「ABC123」のときには一致しない。",
-          "answer": false
+          "answer": false,
+          "angle": "動作",
+          "why": "先頭のABCに部分一致します。"
         },
         {
           "text": "正規表現 /\\A[A-Z]{0,5}\\z/ は、空文字列にも一致する。",
-          "answer": true
+          "answer": true,
+          "angle": "比較",
+          "why": "繰り返し回数の下限が0です。"
         },
         {
           "text": "正規表現 /\\A[A-Z]{1,5}\\z/ は、入力が「ABC」の直後に改行を1文字含む場合にも一致する。",
-          "answer": false
+          "answer": false,
+          "angle": "動作",
+          "why": "厳密な末尾の前に改行が余ります。"
         },
         {
           "text": "PHPの正規表現では、既定の設定で $ と \\z は末尾の改行に対して同じ動作をする。",
-          "answer": false
+          "answer": false,
+          "angle": "限界",
+          "why": "$は最後の改行の直前にも一致します。厳密な末尾指定とは異なります。"
+        },
+        {
+          "text": "preg_matchの戻り値1は、パターンに一致したことを示す。",
+          "answer": true,
+          "angle": "基本",
+          "why": "不一致は0、処理エラーはfalseです。"
+        },
+        {
+          "text": "入力が「abCD」のとき、/[A-Z]{2}/ は先頭が小文字なので一致しない。",
+          "answer": false,
+          "angle": "動作",
+          "why": "途中のCDに一致します。"
+        },
+        {
+          "text": "半角英大文字ちょうど3文字を入力全体で確認するには、/\\A[A-Z]{3}\\z/ を使える。",
+          "answer": true,
+          "angle": "目的",
+          "why": "先頭と厳密な末尾で挟みます。"
+        },
+        {
+          "text": "/\\A[A-Z]{1,5}/ なら、6文字の英大文字を拒否できる。",
+          "answer": false,
+          "angle": "限界",
+          "why": "末尾の指定がなく先頭5文字に一致します。"
+        },
+        {
+          "text": "PHPの既定の動作では「ABC」にLFが1つ続く入力に対し、/^ABC$/ は一致し、/\\AABC\\z/ は一致しない。",
+          "answer": true,
+          "angle": "比較",
+          "why": "$は最後の改行の直前にも一致します。"
         }
       ],
       "explanation": "\\A と \\z は文字列の先頭と末尾を表し、{1,5} は1〜5回の繰り返しです。{0,5} は空文字列も許し、$ は既定で末尾の改行の直前にも一致します。両端の指定がないと「ABC123」の「ABC」にも一致します。",
-      "source": "参考　PRIME STUDY 模擬試験2 第9問"
+      "source": "参考　PRIME STUDY 模擬試験2 第9問",
+      "tip": "部分一致か全体一致かを確認します。PHPで厳密な末尾は \\z です。"
     },
     {
       "id": "t050",
@@ -2529,27 +2857,68 @@
       "questions": [
         {
           "text": "Path=/cart のCookieは、他の送信条件を満たす場合、/cart/list へのアクセスでも送信される。",
-          "answer": true
+          "answer": true,
+          "angle": "動作",
+          "why": "/cartの直後がスラッシュなので条件を満たします。"
         },
         {
           "text": "Path=/cart のCookieは、他の送信条件を満たす場合、/cartoon へのアクセスでも送信される。",
-          "answer": false
+          "answer": false,
+          "angle": "動作",
+          "why": "/cartの次が文字oであり、パスの区切りではありません。"
         },
         {
           "text": "Domain属性を省略してshop.example.jpで発行したCookieは、img.shop.example.jpには送信されない。",
-          "answer": true
+          "answer": true,
+          "angle": "比較",
+          "why": "省略時は発行ホスト限定で、その子も対象外です。"
         },
         {
           "text": "Cookieを発行したときとポート番号が異なる場合、ブラウザはそのCookieを送信しない。",
-          "answer": false
+          "answer": false,
+          "angle": "限界",
+          "why": "ポートはCookieの送信範囲の判定に使いません。"
         },
         {
           "text": "Domain=example.jp を指定してshop.example.jpで発行したCookieは、shop.example.jpだけに送信される。",
-          "answer": false
+          "answer": false,
+          "angle": "目的",
+          "why": "example.jp自身やapi.example.jpも対象です。「だけに」が誤りです。"
+        },
+        {
+          "text": "Domain指定のあるCookieの送信範囲には、指定したドメイン自身も含まれる。",
+          "answer": true,
+          "angle": "基本",
+          "why": "その配下のサブドメインも対象です。"
+        },
+        {
+          "text": "shop.example.jpでDomain=example.jp、Path=/を設定したCookieは、他の条件を満たせばapi.example.jpにも届く。",
+          "answer": true,
+          "angle": "動作",
+          "why": "共通の親ドメインを指定しています。"
+        },
+        {
+          "text": "shop.example.jpの子ホストへの送信を避けるには、Domain=shop.example.jpを明示する。",
+          "answer": false,
+          "angle": "目的",
+          "why": "発行ホストに限定するならDomainを省略します。"
+        },
+        {
+          "text": "Path=/payのCookieは、ホストが同じなら/paymentへの要求にも付く。",
+          "answer": false,
+          "angle": "限界",
+          "why": "続く文字がスラッシュではないため対象外です。"
+        },
+        {
+          "text": "同一ホストでポートだけが異なる場合、オリジンは異なるがCookieは共有され得る。",
+          "answer": true,
+          "angle": "比較",
+          "why": "Cookieの送信先をポートでは区別しません。"
         }
       ],
       "explanation": "パスは完全一致かスラッシュの境界で判断します。Domain省略時は発行ホストに限り、親ドメインの指定は範囲を広げます。ポートはCookieの区別に使いません。",
-      "source": "応用問題　関連する論点を別の条件で確認"
+      "source": "応用問題　関連する論点を別の条件で確認",
+      "tip": "Domainでホスト、Pathでパスを判定し、両方の条件を確認します。"
     },
     {
       "id": "t083",
@@ -2622,27 +2991,68 @@
       "questions": [
         {
           "text": "自分のページを他のページに埋め込ませたくない場合は、frame-ancestors 'none' を指定する。",
-          "answer": true
+          "answer": true,
+          "angle": "目的",
+          "why": "noneは同じオリジンの親も認めません。"
         },
         {
           "text": "自分のページを他のページに埋め込ませたくない場合は、frame-src 'none' を指定する。",
-          "answer": false
+          "answer": false,
+          "angle": "比較",
+          "why": "frame-srcは自分が読み込む側の制限です。"
         },
         {
           "text": "frame-srcは、自分のページ内のiframeに読み込むページの配信元を制限する。",
-          "answer": true
+          "answer": true,
+          "angle": "基本",
+          "why": "自分のページが親になる場面です。"
         },
         {
           "text": "frame-ancestors 'self' は、ホスト名が同じであれば異なるポート番号の親ページにも埋め込みを許可する。",
-          "answer": false
+          "answer": false,
+          "angle": "動作",
+          "why": "実効ポートが異なると同一オリジンではありません。"
         },
         {
           "text": "frame-ancestorsを省略した場合、default-src 'none' を指定していれば他のページへの埋め込みは禁止される。",
-          "answer": false
+          "answer": false,
+          "angle": "限界",
+          "why": "frame-ancestorsはdefault-srcの指定を引き継ぎません。"
+        },
+        {
+          "text": "frame-ancestorsは、自分のページから読み込む子フレームのURLを制限する。",
+          "answer": false,
+          "angle": "基本",
+          "why": "埋め込み元となる祖先を制限します。"
+        },
+        {
+          "text": "決済画面がframe-ancestors 'none'を応答で指定すると、同じオリジンの画面からのiframe表示も拒否される。",
+          "answer": true,
+          "angle": "動作",
+          "why": "noneは同じオリジンも許可しません。"
+        },
+        {
+          "text": "管理画面内のiframeに自サイトと同一オリジンのページを許可するため、frame-src 'self'を指定する。",
+          "answer": true,
+          "angle": "目的",
+          "why": "管理画面から読み込む子を制御します。"
+        },
+        {
+          "text": "frame-ancestorsで埋め込みを禁止しても、新しいタブで直接開く操作はその指定の対象外である。",
+          "answer": true,
+          "angle": "限界",
+          "why": "トップレベルでの表示とは別です。"
+        },
+        {
+          "text": "frame-ancestors 'self'と'none'は、同一オリジンから埋め込む場合に同じ結果になる。",
+          "answer": false,
+          "angle": "比較",
+          "why": "selfは同一オリジンを許可します。"
         }
       ],
       "explanation": "frame-ancestorsは親や祖先、frame-srcは子の制限です。'self' は同一オリジンを指し、frame-ancestorsはdefault-srcの指定を引き継ぎません。",
-      "source": "応用問題　関連する論点を別の条件で確認"
+      "source": "応用問題　関連する論点を別の条件で確認",
+      "tip": "埋め込まれる側が親を制限するのはframe-ancestors、読み込む側が子を制限するのはframe-srcです。"
     },
     {
       "id": "t086",
@@ -3728,6 +4138,78 @@
       ],
       "explanation": "アプリケーションとOSなどの基盤には別の攻撃経路があります。WAFはWeb通信を検査する仕組みです。基盤の更新、診断、ログの確認はそれぞれ目的が違います。",
       "source": "参考　公式問題集 p.94（改題）"
+    },
+    {
+      "id": "t121",
+      "chapter": 3,
+      "title": "HTTPリクエストとレスポンス",
+      "course": "main",
+      "prompt": "ブラウザとサーバーの通信について、次の記述は正しいか。",
+      "source": "追加演習　MDN HTTP headers",
+      "questions": [
+        {
+          "text": "HTTP/1.1のHostは要求先のホスト名と、必要に応じてポート番号を伝える。",
+          "answer": true,
+          "angle": "基本",
+          "why": "同じIPで複数のサイトを提供するときの識別にも使えます。"
+        },
+        {
+          "text": "画面がJSON形式を希望してAccept: application/jsonを送った。これで送信する本文もJSONに変換される。",
+          "answer": false,
+          "angle": "動作",
+          "why": "Acceptは受け取りたい形式を示します。送信本文の変換処理は別です。"
+        },
+        {
+          "text": "BearerトークンでAPI利用者の資格情報を渡すため、要求のAuthorizationを使う。",
+          "answer": true,
+          "angle": "目的",
+          "why": "Authorizationはクライアントが資格情報を提示するヘッダーです。"
+        },
+        {
+          "text": "APIが要求のOriginを確認すれば、操作した利用者のアカウントを特定できる。",
+          "answer": false,
+          "angle": "限界",
+          "why": "同じオリジンから多くの利用者がアクセスできます。"
+        },
+        {
+          "text": "Refererに参照元のパスが含まれる場合でも、Originにはパスが含まれない。",
+          "answer": true,
+          "angle": "比較",
+          "why": "Originは通常スキーム、ホスト、ポートで表されます。nullの場合もあります。"
+        },
+        {
+          "text": "Cookieを保存するようブラウザに指示する応答ヘッダーはCookieである。",
+          "answer": false,
+          "angle": "基本",
+          "why": "保存の指示はSet-Cookieです。Cookieは要求で使います。"
+        },
+        {
+          "text": "HTTP/1.1でshop.example.jpの画面からapi.example.jpへ直接通信すると、要求のHostにはapi.example.jpが入る。",
+          "answer": true,
+          "angle": "動作",
+          "why": "Hostは呼び出し先を指します。呼び出し元はOriginで確認できます。"
+        },
+        {
+          "text": "401応答で利用可能な認証方式を知らせるため、サーバーはAuthorizationを返す。",
+          "answer": false,
+          "angle": "目的",
+          "why": "認証方式を提示する応答ヘッダーはWWW-Authenticateです。"
+        },
+        {
+          "text": "参照元を記録したい場合、ブラウザのポリシーによってRefererが届かないケースを考慮する。",
+          "answer": true,
+          "angle": "限界",
+          "why": "no-referrerなどの設定で省略されます。"
+        },
+        {
+          "text": "画像をPOSTしてJSONの結果を受け取りたい場合、要求のContent-Typeにapplication/json、Acceptにimage/pngを指定する。",
+          "answer": false,
+          "angle": "比較",
+          "why": "PNG画像を直接送るならContent-Typeがimage/png、Acceptがapplication/jsonです。"
+        }
+      ],
+      "explanation": "要求と応答を分け、送る側と受け取る側を確認します。",
+      "tip": "要求ではブラウザが何を伝えるか、応答ではサーバーが何を返すかを確認します。"
     }
   ],
   "exams": [

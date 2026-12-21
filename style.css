@@ -486,3 +486,6 @@ a {
   margin-top: 8px;
   color: inherit;
 }
+
+.focus{margin-top:10px;color:#5036be;background:#f3efff;border-color:#d6cbff}
+.feedback p{overflow-wrap:anywhere}
