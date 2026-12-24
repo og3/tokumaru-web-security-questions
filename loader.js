@@ -51,8 +51,14 @@ function parseBank(data) {
       t.course,
     ];
   });
+  // Keep the original 64 exam indices stable for localStorage and reports.
+  const count = (data.exams.length - 64) / 40;
+  check(data.version === "3" && Number.isInteger(count) && count > 0,
+    "毎日模試は40問ずつ末尾に追加してください。");
   const exams = data.exams.map((q, i) => {
     const at = "exams の" + (i + 1) + "件目";
+    check(i < 64 ? q.day == null : q.day === 1 + Math.floor((i-64)/40),
+      at + " のdayと問題の並びが一致しません。");
     check(
       lookup.has(q.topicId),
       at + " のtopicIdに対応するテーマがありません。",
@@ -82,10 +88,11 @@ function parseBank(data) {
       q.question,
       choices,
       q.explanation,
-      q.course,
+      q.day ? "daily" + q.day : q.course,
     ];
   });
   return {
+    dailyCount: count,
     detail: data.topics.map(t => ({tip:t.tip, questions:t.questions})),
     topicIds: data.topics.map((t) => t.id),
     topics,
@@ -94,18 +101,18 @@ function parseBank(data) {
     version: data.version,
     layout: JSON.stringify([
       data.topics.map((t) => [t.id, t.questions.length, t.course]),
-      data.exams.map((q) => [q.topicId, q.course]),
+      data.exams.slice(0,64).map((q) => [q.topicId, q.course]),
     ]),
   };
 }
 async function loadQuestions() {
   try {
-    const response = await fetch("./questions.json?rev=2", { cache: "no-cache" });
+    const response = await fetch("./questions.json?rev=317", { cache: "no-cache" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const bank = parseBank(await response.json());
     window.bank = bank;
     const script = document.createElement("script");
-    script.src = "./app.js?rev=2";
+    script.src = "./app.js?rev=317";
     script.onerror = () =>
       (document.getElementById("play").textContent =
         "app.js を読み込めませんでした。");

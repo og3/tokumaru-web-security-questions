@@ -62,12 +62,13 @@ const btn = (label, fn, cl = "", off = false) =>
     return a;
   },
   ids = B.map((_, i) => i),
-  key = "dojo:" + new URL(".", location.href).pathname + ":" + version;
+  key = "dojo:" + new URL(".", location.href).pathname + ":3";
 let s;
 try {
   s = JSON.parse(localStorage.getItem(key));
+  if(!s) s = JSON.parse(localStorage.getItem(key.slice(0,-1)+"2"));
   // Only migrate the original v1 bank. All original indices are preserved.
-  if (!s && version === "2" && B.length === 121) {
+  if (!s && version === "3" && B.length === 121) {
     const old = JSON.parse(localStorage.getItem(key.slice(0,-1)+"1"));
     const original = JSON.stringify([window.bank.topicIds.slice(0,120)
       .map((id,i)=>[id,5,B[i][6]]), JSON.parse(layout)[1]]);
@@ -109,6 +110,21 @@ while (s.t.length < B.length)
 s.bookScores ??= [];
 s.bookMode ??= !examSize(false) && !!examSize(true);
 // 履歴は数値と短い記号だけを保存し、問題文は書き出す時に結合する。
+s.dailyScores ??= [];
+while(s.dailyScores.length < window.bank.dailyCount) s.dailyScores.push([]);
+s.sessions ??= {};
+if(!s.course){
+ s.sessions[s.bookMode?'book':'main']=s.m;
+ s.sessions[s.bookMode?'main':'book']=s.other;
+ delete s.other;
+ s.course=s.m && !s.m.end ? (s.bookMode?'book':'main') : 'daily1';
+}
+s.m=s.sessions[s.course];
+const courseNames={main:'通常模試',book:'書籍編'};
+const numberOf=c=>Number(c.slice(5));
+const titleOf=c=>courseNames[c] || '第'+numberOf(c)+'回';
+const scoresOf=c=>c==='main'?s.scores:c==='book'?s.bookScores:s.dailyScores[numberOf(c)-1];
+if(!s.n && !s.m && !s.scores.length && !s.bookScores.length && !s.dailyScores.some(a=>a.length) && !s.q) s.mode=1;
 const maxHistory = 20000;
 s.coach ??= {
   since: new Date().toISOString(),
@@ -218,7 +234,7 @@ function report() {
   return {
     schema: "security-dojo.study.v1",
     exportedAt: new Date().toISOString(),
-    bankVersion: version,
+    bankVersion: "3",
     coverage,
     notes: [
       "累計には履歴の記録開始前も含みます。履歴と合算しないでください。",
@@ -236,6 +252,7 @@ function report() {
       exams: {
         main: { total: examSize(false), scores: s.scores },
         book: { total: examSize(true), scores: s.bookScores },
+        ...Object.fromEntries(s.dailyScores.map((scores,i)=>["daily"+(i+1),{total:40,scores}])),
       },
     },
     topics,
@@ -279,8 +296,9 @@ function exportCard() {
 }
 
 function save() {
+  s.sessions[s.course]=s.m;
   try {
-    localStorage.setItem(key, JSON.stringify(s));
+    localStorage.setItem(key, JSON.stringify({...s,m:undefined}));
     $("saved").textContent = "・ このブラウザに自動保存";
   } catch {
     $("saved").textContent = "・ 保存できません。開いている間のみ有効です";
@@ -533,25 +551,28 @@ function drill() {
     '</div><div class="keys"><span><b class="key">←</b> 正しい</span><span><b class="key">→</b> 誤り</span><span><b class="key">F</b> 迷った</span><span><b class="key">Enter</b> 次へ</span></div>'
   );
 }
-function switchSet() {
-  [s.m, s.other] = [s.other, s.m];
-  s.bookMode = !s.bookMode;
-  go(1);
+function switchSet(course){
+ s.sessions[s.course]=s.m;
+ s.course=course;
+ s.m=s.sessions[course];
+ go(1);
 }
-// 四択の出題順と選択肢を別々にシャッフルする。
-function begin() {
-  s.m = {
-    p: 0,
-    order: shuffle(
-      M.map((_, i) => i).filter(
-        (i) => M[i][4] == (s.bookMode ? "book" : "main"),
-      ),
-    ),
-    choices: M.map(() => shuffle([0, 1, 2, 3])),
-    flags: {},
-    a: {},
-  };
-  render();
+function begin(){
+ const order=shuffle(M.map((_,i)=>i).filter(i=>M[i][4]===s.course));
+ s.m=s.sessions[s.course]={p:0,order,choices:order.map(()=>shuffle([0,1,2,3])),flags:{},a:{}};
+ render();
+}
+function menu(){
+ const ids=s.dailyScores.map((_,i)=>'daily'+(i+1));
+ const done=s.dailyScores.filter(a=>a.length).length;
+ const next=ids.find(c=>!scoresOf(c).length);
+ const options=ids.concat(['main','book']).map(c=>{
+  const m=s.sessions[c], log=scoresOf(c);
+  const state=m&&!m.end?'回答中 '+Object.keys(m.a).length+'問':log.length?'初回 '+log[0]+'/'+(c==='book'?24:40):'未受験';
+  return '<option value="'+c+'" '+(s.course===c?'selected':'')+'>'+titleOf(c)+'　'+state+'</option>';
+ }).join('');
+ return '<div class="examMenu">'+row('<b>毎日模試　'+done+' / '+ids.length+' 回完了</b>',next&&next!==s.course?btn('未完了の'+titleOf(next)+'へ',"switchSet('"+next+"')","tiny"):'')+
+ track(done,ids.length)+'<select aria-label="模試を選ぶ" onchange="switchSet(this.value)">'+options+'</select></div>';
 }
 function jump(p) {
   s.m.p = p;
@@ -564,7 +585,7 @@ function grade() {
   m.end = true;
   const graded = Date.now(),
     date = day(),
-    num = (s.bookMode ? s.bookScores : s.scores).length + 1;
+    num = scoresOf(s.course).length + 1;
   m.score = 0;
   m.order.forEach((v, i) => {
     record([
@@ -586,27 +607,15 @@ function grade() {
       s.t[M[v][0]].due = s.n;
     }
   });
-  (s.bookMode ? s.bookScores : s.scores).push(m.score);
+  scoresOf(s.course).push(m.score);
   render();
   scrollTo(0, 0);
 }
 function exam() {
   let m = s.m,
-    N = examSize(s.bookMode),
+    N = s.course==="book"?24:40,
     K = Math.ceil(N * 0.7),
-    head =
-      row(
-        "<h1>" + (s.bookMode ? "書籍編 四択" : "四択模試") + "</h1>",
-        examSize(!s.bookMode)
-          ? btn(
-              (s.bookMode ? "通常模試 " : "書籍編 ") +
-                examSize(!s.bookMode) +
-                "問",
-              "switchSet()",
-              "tiny",
-            )
-          : "",
-      ) + '<div class="card">';
+    head = menu()+'<div class="card"><small>'+titleOf(s.course)+'　四択模試</small>';
   if (!N) return head + "このコースに四択問題はありません。</div>";
   if (!m)
     return (
@@ -657,9 +666,9 @@ function exam() {
             "</p><b>正解　" +
             esc(z[2][0]) +
             "</b><p>" +
-            esc(z[3]) +
+            esc(z[3]).replaceAll("\n","<br>") +
             "</p><small>" +
-            esc(B[z[0]][5]) +
+            (courseNames[z[4]]?esc(B[z[0]][5]):"第"+B[z[0]][0]+"章　"+esc(B[z[0]][1])) +
             "</small></details>",
         )
         .join("") +
@@ -673,7 +682,7 @@ function exam() {
     ) +
     track(count, N) +
     '<h2 class="space">' +
-    esc(a[1]) +
+    esc(a[1]).replaceAll("\n","<br>") +
     "</h2>" +
     m.choices[p]
       .map((j, i) =>
@@ -776,7 +785,8 @@ function stats() {
           "</div>",
       )
       .join("") +
-    '<div class="item">模試の記録　' +
+    '<div class="item"><b>毎日模試　初回 → 再挑戦</b>'+s.dailyScores.map((a,i)=>a.length?'<div>第'+(i+1)+'回　'+a.map(n=>n+'/40').join(' → ')+'</div>':'').join('')+'</div>'+
+    '<div class="item">通常模試　' +
     (s.scores.map((x) => x + "/" + examSize(false)).join(" → ") || "未受験") +
     '</div><div class="item">書籍編 四択　' +
     (s.bookScores.map((x) => x + "/" + examSize(true)).join(" → ") ||

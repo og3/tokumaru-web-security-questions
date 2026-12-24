@@ -489,3 +489,10 @@ a {
 
 .focus{margin-top:10px;color:#5036be;background:#f3efff;border-color:#d6cbff}
 .feedback p{overflow-wrap:anywhere}
+
+.examMenu{margin:0 0 16px;padding:16px;background:#eeebff;border-radius:16px}
+.examMenu select{display:block;background:white;border:1px solid #c6bdf7;font:inherit;font-weight:600;color:#342779;padding:9px;border-radius:9px;width:100%;margin-top:12px}
+main>*{min-width:0}
+#play{overflow-wrap:anywhere}
+#play h2.space{font-size:18px;line-height:1.8}
+#play summary{white-space:pre-line}
