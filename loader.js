@@ -53,7 +53,7 @@ function parseBank(data) {
   });
   // Keep the original 64 exam indices stable for localStorage and reports.
   const count = (data.exams.length - 64) / 40;
-  check(data.version === "3" && Number.isInteger(count) && count > 0,
+  check(data.version === "4" && Number.isInteger(count) && count > 0,
     "毎日模試は40問ずつ末尾に追加してください。");
   const exams = data.exams.map((q, i) => {
     const at = "exams の" + (i + 1) + "件目";
@@ -107,12 +107,12 @@ function parseBank(data) {
 }
 async function loadQuestions() {
   try {
-    const response = await fetch("./questions.json?rev=317", { cache: "no-cache" });
+    const response = await fetch("./questions.json?rev=4a", { cache: "no-cache" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const bank = parseBank(await response.json());
     window.bank = bank;
     const script = document.createElement("script");
-    script.src = "./app.js?rev=317";
+    script.src = "./app.js?rev=4a";
     script.onerror = () =>
       (document.getElementById("play").textContent =
         "app.js を読み込めませんでした。");

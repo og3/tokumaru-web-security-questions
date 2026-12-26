@@ -62,13 +62,26 @@ const btn = (label, fn, cl = "", off = false) =>
     return a;
   },
   ids = B.map((_, i) => i),
-  key = "dojo:" + new URL(".", location.href).pathname + ":3";
+  key = "dojo:" + new URL(".", location.href).pathname + ":4";
 let s;
 try {
   s = JSON.parse(localStorage.getItem(key));
+  // Import only records whose original question indices remain valid.
+  // The previous key stays intact for the v3 application.
+  if(!s) {
+    const previous=JSON.parse(localStorage.getItem(key.slice(0,-1)+"3"));
+    if(previous?.layout===layout) {
+      s=previous;
+      s.v3Scores=s.dailyScores || [];
+      delete s.dailyScores;
+      for(const id in s.sessions || {}) if(id.startsWith("daily")) delete s.sessions[id];
+      if(s.course?.startsWith("daily")) s.course="daily1";
+      if(s.coach?.log) s.coach.log=s.coach.log.filter(e=>e[2]===0 || e[3]<64);
+    }
+  }
   if(!s) s = JSON.parse(localStorage.getItem(key.slice(0,-1)+"2"));
   // Only migrate the original v1 bank. All original indices are preserved.
-  if (!s && version === "3" && B.length === 121) {
+  if (!s && version === "4" && B.length === 121) {
     const old = JSON.parse(localStorage.getItem(key.slice(0,-1)+"1"));
     const original = JSON.stringify([window.bank.topicIds.slice(0,120)
       .map((id,i)=>[id,5,B[i][6]]), JSON.parse(layout)[1]]);
@@ -207,7 +220,7 @@ function report() {
         };
       }
       const [topic, question, choices, explanation, course] = M[i];
-      const id = "exam-" + (i + 1);
+      const id = (i>=64?"v4-exam-":"exam-") + (i + 1);
       questions[id] = {
         topic: topics[topic].id,
         course,
@@ -234,8 +247,9 @@ function report() {
   return {
     schema: "security-dojo.study.v1",
     exportedAt: new Date().toISOString(),
-    bankVersion: "3",
+    bankVersion: "4",
     coverage,
+    archivedV3Scores: s.v3Scores || [],
     notes: [
       "累計には履歴の記録開始前も含みます。履歴と合算しないでください。",
       "ドリルのattemptは同一設問の累計回答回数です。別の教材での既習経験は判定できません。",
@@ -571,7 +585,7 @@ function menu(){
   const state=m&&!m.end?'回答中 '+Object.keys(m.a).length+'問':log.length?'初回 '+log[0]+'/'+(c==='book'?24:40):'未受験';
   return '<option value="'+c+'" '+(s.course===c?'selected':'')+'>'+titleOf(c)+'　'+state+'</option>';
  }).join('');
- return '<div class="examMenu">'+row('<b>毎日模試　'+done+' / '+ids.length+' 回完了</b>',next&&next!==s.course?btn('未完了の'+titleOf(next)+'へ',"switchSet('"+next+"')","tiny"):'')+
+ return '<div class="examMenu">'+row('<b>毎日模試 v4　'+done+' / '+ids.length+' 回完了</b>',next&&next!==s.course?btn('未完了の'+titleOf(next)+'へ',"switchSet('"+next+"')","tiny"):'')+
  track(done,ids.length)+'<select aria-label="模試を選ぶ" onchange="switchSet(this.value)">'+options+'</select></div>';
 }
 function jump(p) {
@@ -661,11 +675,9 @@ function exam() {
             (m.flags[i] ? " ⚑" : "") +
             "</span> " +
             esc(z[1]) +
-            "</summary><p>回答　" +
-            esc(z[2][m.a[i]]) +
-            "</p><b>正解　" +
-            esc(z[2][0]) +
-            "</b><p>" +
+            "</summary>" +
+            m.choices[i].map((k,n)=>'<div class="reviewOption '+(k===0?'good':k===m.a[i]?'miss':'')+'">' + "ABCD"[n] + "　" + esc(z[2][k]) + (k===0?'　✓ 正解':'')+(k===m.a[i]?'　選択':'')+'</div>').join("") +
+            "<p>" +
             esc(z[3]).replaceAll("\n","<br>") +
             "</p><small>" +
             (courseNames[z[4]]?esc(B[z[0]][5]):"第"+B[z[0]][0]+"章　"+esc(B[z[0]][1])) +
@@ -786,6 +798,7 @@ function stats() {
       )
       .join("") +
     '<div class="item"><b>毎日模試　初回 → 再挑戦</b>'+s.dailyScores.map((a,i)=>a.length?'<div>第'+(i+1)+'回　'+a.map(n=>n+'/40').join(' → ')+'</div>':'').join('')+'</div>'+
+    (s.v3Scores?.some(a=>a.length)?'<details class="item"><summary>旧版の毎日模試（v3）</summary>'+s.v3Scores.map((a,i)=>a.length?'<div>第'+(i+1)+'回　'+a.map(n=>n+'/40').join(' → ')+'</div>':'').join('')+'</details>':'')+
     '<div class="item">通常模試　' +
     (s.scores.map((x) => x + "/" + examSize(false)).join(" → ") || "未受験") +
     '</div><div class="item">書籍編 四択　' +

@@ -496,3 +496,7 @@ main>*{min-width:0}
 #play{overflow-wrap:anywhere}
 #play h2.space{font-size:18px;line-height:1.8}
 #play summary{white-space:pre-line}
+
+.reviewOption{margin:6px 0;padding:8px 12px;border-radius:8px;background:#f5f5fb}
+.reviewOption.good{background:#e2f6ee;color:#105a3e}
+.reviewOption.miss{background:#fff0ec;color:#932c21}
