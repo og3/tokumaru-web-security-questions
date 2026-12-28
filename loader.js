@@ -107,12 +107,12 @@ function parseBank(data) {
 }
 async function loadQuestions() {
   try {
-    const response = await fetch("./questions.json?rev=4a", { cache: "no-cache" });
+    const response = await fetch("./questions.json?rev=5b", { cache: "no-cache" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const bank = parseBank(await response.json());
     window.bank = bank;
     const script = document.createElement("script");
-    script.src = "./app.js?rev=4a";
+    script.src = "./app.js?rev=5b";
     script.onerror = () =>
       (document.getElementById("play").textContent =
         "app.js を読み込めませんでした。");

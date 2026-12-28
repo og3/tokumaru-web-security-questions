@@ -5,12 +5,12 @@ const total = B.reduce((v, b) => v + b[3].length, 0),
 const examSize = (book) =>
   M.filter((m) => m[4] == (book ? "book" : "main")).length;
 const detail = window.bank.detail;
-const focusTopic = i => !!detail[i].tip;
-const goal = i => Math.min(focusTopic(i) ? 4 : 3, B[i][3].length);
-const angle = (i,j) => detail[i].questions[j]?.angle || j;
-const passed = (i,t) => new Set(t.win.map(j => angle(i,j))).size;
-const countToday = t => t.date === day() ? t.today : 0;
-const available = i => countToday(s.t[i]) < 5;
+const focusTopic = (i) => !!detail[i].tip;
+const goal = (i) => Math.min(focusTopic(i) ? 4 : 3, B[i][3].length);
+const angle = (i, j) => detail[i].questions[j]?.angle || j;
+const passed = (i, t) => new Set(t.win.map((j) => angle(i, j))).size;
+const countToday = (t) => (t.date === day() ? t.today : 0);
+const available = (i) => countToday(s.t[i]) < 5;
 const $ = (id) => document.getElementById(id),
   esc = (s) =>
     String(s)
@@ -68,40 +68,45 @@ try {
   s = JSON.parse(localStorage.getItem(key));
   // Import only records whose original question indices remain valid.
   // The previous key stays intact for the v3 application.
-  if(!s) {
-    const previous=JSON.parse(localStorage.getItem(key.slice(0,-1)+"3"));
-    if(previous?.layout===layout) {
-      s=previous;
-      s.v3Scores=s.dailyScores || [];
+  if (!s) {
+    const previous = JSON.parse(localStorage.getItem(key.slice(0, -1) + "3"));
+    if (previous?.layout === layout) {
+      s = previous;
+      s.v3Scores = s.dailyScores || [];
       delete s.dailyScores;
-      for(const id in s.sessions || {}) if(id.startsWith("daily")) delete s.sessions[id];
-      if(s.course?.startsWith("daily")) s.course="daily1";
-      if(s.coach?.log) s.coach.log=s.coach.log.filter(e=>e[2]===0 || e[3]<64);
+      for (const id in s.sessions || {})
+        if (id.startsWith("daily")) delete s.sessions[id];
+      if (s.course?.startsWith("daily")) s.course = "daily1";
+      if (s.coach?.log)
+        s.coach.log = s.coach.log.filter((e) => e[2] === 0 || e[3] < 64);
     }
   }
-  if(!s) s = JSON.parse(localStorage.getItem(key.slice(0,-1)+"2"));
+  if (!s) s = JSON.parse(localStorage.getItem(key.slice(0, -1) + "2"));
   // Only migrate the original v1 bank. All original indices are preserved.
   if (!s && version === "4" && B.length === 121) {
-    const old = JSON.parse(localStorage.getItem(key.slice(0,-1)+"1"));
-    const original = JSON.stringify([window.bank.topicIds.slice(0,120)
-      .map((id,i)=>[id,5,B[i][6]]), JSON.parse(layout)[1]]);
+    const old = JSON.parse(localStorage.getItem(key.slice(0, -1) + "1"));
+    const original = JSON.stringify([
+      window.bank.topicIds.slice(0, 120).map((id, i) => [id, 5, B[i][6]]),
+      JSON.parse(layout)[1],
+    ]);
     if (old?.layout === original) {
       s = old;
       s.layout = layout;
-      s.t.forEach((t,i)=>{
-        if(t.counts) while(t.counts.length<B[i][3].length) t.counts.push(0);
-        if(t.weak || t.win.length) t.tom = Math.min(t.tom ?? day()+1,day()+1);
-        if(t.win.length) t.started=day();
-        if(!t.weak) delete t.due;
+      s.t.forEach((t, i) => {
+        if (t.counts) while (t.counts.length < B[i][3].length) t.counts.push(0);
+        if (t.weak || t.win.length)
+          t.tom = Math.min(t.tom ?? day() + 1, day() + 1);
+        if (t.win.length) t.started = day();
+        if (!t.weak) delete t.due;
       });
-      for(const [,date,type,i] of s.coach?.log || []) {
-        if(type===0 && date===day()){
-          const t=s.t[i];
-          t.today=countToday(t)+1;
-          t.date=date;
+      for (const [, date, type, i] of s.coach?.log || []) {
+        if (type === 0 && date === day()) {
+          const t = s.t[i];
+          t.today = countToday(t) + 1;
+          t.date = date;
         }
       }
-      if(s.q && !s.q.a && !available(s.q.i)) s.q=null;
+      if (s.q && !s.q.a && !available(s.q.i)) s.q = null;
     }
   }
 } catch {}
@@ -124,20 +129,34 @@ s.bookScores ??= [];
 s.bookMode ??= !examSize(false) && !!examSize(true);
 // 履歴は数値と短い記号だけを保存し、問題文は書き出す時に結合する。
 s.dailyScores ??= [];
-while(s.dailyScores.length < window.bank.dailyCount) s.dailyScores.push([]);
+while (s.dailyScores.length < window.bank.dailyCount) s.dailyScores.push([]);
 s.sessions ??= {};
-if(!s.course){
- s.sessions[s.bookMode?'book':'main']=s.m;
- s.sessions[s.bookMode?'main':'book']=s.other;
- delete s.other;
- s.course=s.m && !s.m.end ? (s.bookMode?'book':'main') : 'daily1';
+if (!s.course) {
+  s.sessions[s.bookMode ? "book" : "main"] = s.m;
+  s.sessions[s.bookMode ? "main" : "book"] = s.other;
+  delete s.other;
+  s.course = s.m && !s.m.end ? (s.bookMode ? "book" : "main") : "daily1";
 }
-s.m=s.sessions[s.course];
-const courseNames={main:'通常模試',book:'書籍編'};
-const numberOf=c=>Number(c.slice(5));
-const titleOf=c=>courseNames[c] || '第'+numberOf(c)+'回';
-const scoresOf=c=>c==='main'?s.scores:c==='book'?s.bookScores:s.dailyScores[numberOf(c)-1];
-if(!s.n && !s.m && !s.scores.length && !s.bookScores.length && !s.dailyScores.some(a=>a.length) && !s.q) s.mode=1;
+s.m = s.sessions[s.course];
+const courseNames = { main: "通常模試", book: "書籍編" };
+const numberOf = (c) => Number(c.slice(5));
+const titleOf = (c) => courseNames[c] || "第" + numberOf(c) + "回";
+const scoresOf = (c) =>
+  c === "main"
+    ? s.scores
+    : c === "book"
+      ? s.bookScores
+      : s.dailyScores[numberOf(c) - 1];
+if (
+  !s.lab &&
+  !s.n &&
+  !s.m &&
+  !s.scores.length &&
+  !s.bookScores.length &&
+  !s.dailyScores.some((a) => a.length) &&
+  !s.q
+)
+  s.mode = 1;
 const maxHistory = 20000;
 s.coach ??= {
   since: new Date().toISOString(),
@@ -220,7 +239,7 @@ function report() {
         };
       }
       const [topic, question, choices, explanation, course] = M[i];
-      const id = (i>=64?"v4-exam-":"exam-") + (i + 1);
+      const id = (i >= 64 ? "v4-exam-" : "exam-") + (i + 1);
       questions[id] = {
         topic: topics[topic].id,
         course,
@@ -248,6 +267,8 @@ function report() {
     schema: "security-dojo.study.v1",
     exportedAt: new Date().toISOString(),
     bankVersion: "4",
+    appVersion: 5,
+    training: labReport(),
     coverage,
     archivedV3Scores: s.v3Scores || [],
     notes: [
@@ -266,7 +287,12 @@ function report() {
       exams: {
         main: { total: examSize(false), scores: s.scores },
         book: { total: examSize(true), scores: s.bookScores },
-        ...Object.fromEntries(s.dailyScores.map((scores,i)=>["daily"+(i+1),{total:40,scores}])),
+        ...Object.fromEntries(
+          s.dailyScores.map((scores, i) => [
+            "daily" + (i + 1),
+            { total: 40, scores },
+          ]),
+        ),
       },
     },
     topics,
@@ -310,9 +336,9 @@ function exportCard() {
 }
 
 function save() {
-  s.sessions[s.course]=s.m;
+  s.sessions[s.course] = s.m;
   try {
-    localStorage.setItem(key, JSON.stringify({...s,m:undefined}));
+    localStorage.setItem(key, JSON.stringify({ ...s, m: undefined }));
     $("saved").textContent = "・ このブラウザに自動保存";
   } catch {
     $("saved").textContent = "・ 保存できません。開いている間のみ有効です";
@@ -322,44 +348,66 @@ const weak = () => ids.filter((i) => s.t[i].weak),
   learn = (i) => !!s.t[i].mastered && !s.t[i].weak,
   range = () =>
     ids.filter(
-      (i) => available(i) && (
-        !s.filter ||
-        (s.filter == 99
-          ? B[i][6] == "book"
-          : s.filter == -2 ? focusTopic(i) : s.filter < 0
-            ? s.t[i].weak
-            : B[i][0] == s.filter)),
+      (i) =>
+        available(i) &&
+        (!s.filter ||
+          (s.filter == 99
+            ? B[i][6] == "book"
+            : s.filter == -2
+              ? focusTopic(i)
+              : s.filter < 0
+                ? s.t[i].weak
+                : B[i][0] == s.filter)),
     );
 // Prioritize scheduled recall, then unseen items. A narrow filter may shorten spacing.
-function bestOf(items,score){
-  const scores=items.map(score), best=Math.max(...scores);
-  return pick(items.filter((_,k)=>scores[k]===best));
+function bestOf(items, score) {
+  const scores = items.map(score),
+    best = Math.max(...scores);
+  return pick(items.filter((_, k) => scores[k] === best));
 }
-function draw(){
-  const pool=range();
-  if(!pool.length) return;
-  const spaced=pool.filter(i=>!s.recent.includes(i) && !(s.t[i].due>s.n));
-  const others=pool.filter(i=>i!==s.recent.at(-1));
-  const i=bestOf(spaced.length?spaced:others.length?others:pool,i=>{
-    const t=s.t[i];
-    if(t.tom<=day() && (t.weak||learn(i)||passed(i,t)>=goal(i))) return 50000-t.last/(s.n+1);
-    if(t.due<=s.n) return 40000-t.last/(s.n+1);
-    if(t.tom>day() && (learn(i)||passed(i,t)>=goal(i))) return -1000-countToday(t);
-    return (t.seen.length<B[i][3].length?100:0)
-      + (focusTopic(i)?5:0) + (t.tom<=day()?2:0) - 10*countToday(t) - (t.times||0)/100;
-  });
-  const t=s.t[i], known=new Set(t.win.map(j=>angle(i,j)));
-  const j=bestOf(B[i][3].map((_,k)=>k),k=>
-    (k!==t.prev?10000:0) + (angle(i,k)!==angle(i,t.prev)?1000:0)
-    + (!known.has(angle(i,k))?100:0) + (!t.seen.includes(k)?10:0)
-    - Math.min(9,t.counts?.[k]||0));
-  s.q={i,j,retry:t.weak||t.tom<=day(),flag:false};
+function draw() {
+  const pool = range();
+  if (!pool.length) return;
+  const spaced = pool.filter(
+    (i) => !s.recent.includes(i) && !(s.t[i].due > s.n),
+  );
+  const others = pool.filter((i) => i !== s.recent.at(-1));
+  const i = bestOf(
+    spaced.length ? spaced : others.length ? others : pool,
+    (i) => {
+      const t = s.t[i];
+      if (t.tom <= day() && (t.weak || learn(i) || passed(i, t) >= goal(i)))
+        return 50000 - t.last / (s.n + 1);
+      if (t.due <= s.n) return 40000 - t.last / (s.n + 1);
+      if (t.tom > day() && (learn(i) || passed(i, t) >= goal(i)))
+        return -1000 - countToday(t);
+      return (
+        (t.seen.length < B[i][3].length ? 100 : 0) +
+        (focusTopic(i) ? 5 : 0) +
+        (t.tom <= day() ? 2 : 0) -
+        10 * countToday(t) -
+        (t.times || 0) / 100
+      );
+    },
+  );
+  const t = s.t[i],
+    known = new Set(t.win.map((j) => angle(i, j)));
+  const j = bestOf(
+    B[i][3].map((_, k) => k),
+    (k) =>
+      (k !== t.prev ? 10000 : 0) +
+      (angle(i, k) !== angle(i, t.prev) ? 1000 : 0) +
+      (!known.has(angle(i, k)) ? 100 : 0) +
+      (!t.seen.includes(k) ? 10 : 0) -
+      Math.min(9, t.counts?.[k] || 0),
+  );
+  s.q = { i, j, retry: t.weak || t.tom <= day(), flag: false };
 }
 function mark(t) {
   t.weak = true;
-  t.mastered=false;
+  t.mastered = false;
   delete t.started;
-  t.interval=0;
+  t.interval = 0;
   t.win = [];
   t.due = s.n + 3;
   t.tom = day() + 1;
@@ -368,8 +416,8 @@ function answer(a) {
   let q = s.q;
   if (!q || q.a || s.done) return;
   let t = s.t[q.i];
-  t.today=countToday(t)+1;
-  t.date=day();
+  t.today = countToday(t) + 1;
+  t.date = day();
   s.n++;
   q.a = a;
   q.ok = B[q.i][3][q.j][0] == a;
@@ -388,18 +436,18 @@ function answer(a) {
   if (!q.ok || q.flag) mark(t);
   else {
     t.started ??= day();
-    if(!t.win.includes(q.j)) t.win.push(q.j);
+    if (!t.win.includes(q.j)) t.win.push(q.j);
     delete t.due;
-    if(passed(q.i,t)>=goal(q.i) && day()>t.started){
-      if(!t.mastered || t.tom<=day()){
-        t.interval=t.mastered?7:3;
-        t.tom=day()+t.interval;
+    if (passed(q.i, t) >= goal(q.i) && day() > t.started) {
+      if (!t.mastered || t.tom <= day()) {
+        t.interval = t.mastered ? 7 : 3;
+        t.tom = day() + t.interval;
       }
-      t.mastered=true;
-      t.weak=false;
+      t.mastered = true;
+      t.weak = false;
     } else {
-      t.tom=day()+1;
-      if(t.weak && passed(q.i,t)<goal(q.i)) t.due=s.n+3;
+      t.tom = day() + 1;
+      if (t.weak && passed(q.i, t) < goal(q.i)) t.due = s.n + 3;
     }
   }
   record([Date.now(), day(), 0, q.i, q.j, a, +!!q.flag, t.counts[q.j]]);
@@ -449,9 +497,11 @@ function drill() {
       "<h1>" +
         (s.filter == 99
           ? "書籍編 ○×"
-          : s.filter == -2 ? "応用ドリル" : s.filter < 0
-            ? "苦手を復習"
-            : "○×ドリル") +
+          : s.filter == -2
+            ? "応用ドリル"
+            : s.filter < 0
+              ? "苦手を復習"
+              : "○×ドリル") +
         "</h1>",
       '<select aria-label="出題範囲" onchange="filter(this.value)">' +
         [0, ...chapters, ...(bookTotal ? [99] : []), -2, -1]
@@ -466,9 +516,11 @@ function drill() {
                 ? "全章ランダム"
                 : c == 99
                   ? "書籍編 " + bookTotal + "問"
-                  : c == -2 ? "応用ドリル" : c < 0
-                    ? "苦手を復習"
-                    : "第" + c + "章　" + names[i - 1]) +
+                  : c == -2
+                    ? "応用ドリル"
+                    : c < 0
+                      ? "苦手を復習"
+                      : "第" + c + "章　" + names[i - 1]) +
               "</option>",
           )
           .join("") +
@@ -486,11 +538,15 @@ function drill() {
         : "この範囲の出題は終了です") +
       "</h1><p>現在の苦手テーマは " +
       weak().length +
-      " 件です。</p>" + (!range().length ? "<p>対象なし、または本日の上限（各テーマ5問）です。</p>" : "") +
+      " 件です。</p>" +
+      (!range().length
+        ? "<p>対象なし、または本日の上限（各テーマ5問）です。</p>"
+        : "") +
       btn(
         range().length ? "次の10問へ" : "全章に戻る",
         "filter(" + (range().length ? s.filter : 0) + ")",
-        "primary wide", !s.filter && !range().length,
+        "primary wide",
+        !s.filter && !range().length,
       ) +
       s.round
         .map(
@@ -549,10 +605,23 @@ function drill() {
         "　答えは " +
         label +
         "</strong><p>" +
-        (detail[q.i].tip ? "<b>覚えどころ</b>　"+esc(detail[q.i].tip)+"</p><p><b>"+esc(detail[q.i].questions[q.j].angle)+"</b>　" : "") +
+        (detail[q.i].tip
+          ? "<b>覚えどころ</b>　" +
+            esc(detail[q.i].tip) +
+            "</p><p><b>" +
+            esc(detail[q.i].questions[q.j].angle) +
+            "</b>　"
+          : "") +
         esc(detail[q.i].questions[q.j].why || ex) +
         "</p><small>" +
-        esc(q.j>=5 || window.bank.topicIds[q.i]==="t121" ? "追加演習" : B[q.i][5]) + " ・ 本日 "+countToday(s.t[q.i])+"/5問" +
+        esc(
+          q.j >= 5 || window.bank.topicIds[q.i] === "t121"
+            ? "追加演習"
+            : B[q.i][5],
+        ) +
+        " ・ 本日 " +
+        countToday(s.t[q.i]) +
+        "/5問" +
         "</small><br>" +
         (!q.ok || q.flag ? "<b>別の問題で復習します</b>" : "") +
         "</div>" +
@@ -565,28 +634,68 @@ function drill() {
     '</div><div class="keys"><span><b class="key">←</b> 正しい</span><span><b class="key">→</b> 誤り</span><span><b class="key">F</b> 迷った</span><span><b class="key">Enter</b> 次へ</span></div>'
   );
 }
-function switchSet(course){
- s.sessions[s.course]=s.m;
- s.course=course;
- s.m=s.sessions[course];
- go(1);
+function switchSet(course) {
+  s.sessions[s.course] = s.m;
+  s.course = course;
+  s.m = s.sessions[course];
+  go(1);
 }
-function begin(){
- const order=shuffle(M.map((_,i)=>i).filter(i=>M[i][4]===s.course));
- s.m=s.sessions[s.course]={p:0,order,choices:order.map(()=>shuffle([0,1,2,3])),flags:{},a:{}};
- render();
+function begin() {
+  const order = shuffle(M.map((_, i) => i).filter((i) => M[i][4] === s.course));
+  s.m = s.sessions[s.course] = {
+    p: 0,
+    order,
+    choices: order.map(() => shuffle([0, 1, 2, 3])),
+    flags: {},
+    a: {},
+  };
+  render();
 }
-function menu(){
- const ids=s.dailyScores.map((_,i)=>'daily'+(i+1));
- const done=s.dailyScores.filter(a=>a.length).length;
- const next=ids.find(c=>!scoresOf(c).length);
- const options=ids.concat(['main','book']).map(c=>{
-  const m=s.sessions[c], log=scoresOf(c);
-  const state=m&&!m.end?'回答中 '+Object.keys(m.a).length+'問':log.length?'初回 '+log[0]+'/'+(c==='book'?24:40):'未受験';
-  return '<option value="'+c+'" '+(s.course===c?'selected':'')+'>'+titleOf(c)+'　'+state+'</option>';
- }).join('');
- return '<div class="examMenu">'+row('<b>毎日模試 v4　'+done+' / '+ids.length+' 回完了</b>',next&&next!==s.course?btn('未完了の'+titleOf(next)+'へ',"switchSet('"+next+"')","tiny"):'')+
- track(done,ids.length)+'<select aria-label="模試を選ぶ" onchange="switchSet(this.value)">'+options+'</select></div>';
+function menu() {
+  const ids = s.dailyScores.map((_, i) => "daily" + (i + 1));
+  const done = s.dailyScores.filter((a) => a.length).length;
+  const next = ids.find((c) => !scoresOf(c).length);
+  const options = ids
+    .concat(["main", "book"])
+    .map((c) => {
+      const m = s.sessions[c],
+        log = scoresOf(c);
+      const state =
+        m && !m.end
+          ? "回答中 " + Object.keys(m.a).length + "問"
+          : log.length
+            ? "初回 " + log[0] + "/" + (c === "book" ? 24 : 40)
+            : "未受験";
+      return (
+        '<option value="' +
+        c +
+        '" ' +
+        (s.course === c ? "selected" : "") +
+        ">" +
+        titleOf(c) +
+        "　" +
+        state +
+        "</option>"
+      );
+    })
+    .join("");
+  return (
+    '<div class="examMenu">' +
+    row(
+      "<b>毎日模試 v5　" + done + " / " + ids.length + " 回完了</b>",
+      next && next !== s.course
+        ? btn(
+            "未完了の" + titleOf(next) + "へ",
+            "switchSet('" + next + "')",
+            "tiny",
+          )
+        : "",
+    ) +
+    track(done, ids.length) +
+    '<select aria-label="模試を選ぶ" onchange="switchSet(this.value)">' +
+    options +
+    "</select></div>"
+  );
 }
 function jump(p) {
   s.m.p = p;
@@ -627,9 +736,13 @@ function grade() {
 }
 function exam() {
   let m = s.m,
-    N = s.course==="book"?24:40,
+    N = s.course === "book" ? 24 : 40,
     K = Math.ceil(N * 0.7),
-    head = menu()+'<div class="card"><small>'+titleOf(s.course)+'　四択模試</small>';
+    head =
+      menu() +
+      '<div class="card"><small>' +
+      titleOf(s.course) +
+      "　四択模試</small>";
   if (!N) return head + "このコースに四択問題はありません。</div>";
   if (!m)
     return (
@@ -676,11 +789,26 @@ function exam() {
             "</span> " +
             esc(z[1]) +
             "</summary>" +
-            m.choices[i].map((k,n)=>'<div class="reviewOption '+(k===0?'good':k===m.a[i]?'miss':'')+'">' + "ABCD"[n] + "　" + esc(z[2][k]) + (k===0?'　✓ 正解':'')+(k===m.a[i]?'　選択':'')+'</div>').join("") +
+            m.choices[i]
+              .map(
+                (k, n) =>
+                  '<div class="reviewOption ' +
+                  (k === 0 ? "good" : k === m.a[i] ? "miss" : "") +
+                  '">' +
+                  "ABCD"[n] +
+                  "　" +
+                  esc(z[2][k]) +
+                  (k === 0 ? "　✓ 正解" : "") +
+                  (k === m.a[i] ? "　選択" : "") +
+                  "</div>",
+              )
+              .join("") +
             "<p>" +
-            esc(z[3]).replaceAll("\n","<br>") +
+            esc(z[3]).replaceAll("\n", "<br>") +
             "</p><small>" +
-            (courseNames[z[4]]?esc(B[z[0]][5]):"第"+B[z[0]][0]+"章　"+esc(B[z[0]][1])) +
+            (courseNames[z[4]]
+              ? esc(B[z[0]][5])
+              : "第" + B[z[0]][0] + "章　" + esc(B[z[0]][1])) +
             "</small></details>",
         )
         .join("") +
@@ -694,7 +822,7 @@ function exam() {
     ) +
     track(count, N) +
     '<h2 class="space">' +
-    esc(a[1]).replaceAll("\n","<br>") +
+    esc(a[1]).replaceAll("\n", "<br>") +
     "</h2>" +
     m.choices[p]
       .map((j, i) =>
@@ -746,6 +874,7 @@ function stats() {
   return (
     "<h1>学習記録</h1>" +
     exportCard() +
+    labStats() +
     (bookTotal
       ? '<div class="card">' +
         row(
@@ -789,7 +918,7 @@ function stats() {
           "章　" +
           esc(B[i][1]) +
           "　" +
-          passed(i,s.t[i]) +
+          passed(i, s.t[i]) +
           "/" +
           goal(i) +
           " " +
@@ -797,8 +926,34 @@ function stats() {
           "</div>",
       )
       .join("") +
-    '<div class="item"><b>毎日模試　初回 → 再挑戦</b>'+s.dailyScores.map((a,i)=>a.length?'<div>第'+(i+1)+'回　'+a.map(n=>n+'/40').join(' → ')+'</div>':'').join('')+'</div>'+
-    (s.v3Scores?.some(a=>a.length)?'<details class="item"><summary>旧版の毎日模試（v3）</summary>'+s.v3Scores.map((a,i)=>a.length?'<div>第'+(i+1)+'回　'+a.map(n=>n+'/40').join(' → ')+'</div>':'').join('')+'</details>':'')+
+    '<div class="item"><b>毎日模試　初回 → 再挑戦</b>' +
+    s.dailyScores
+      .map((a, i) =>
+        a.length
+          ? "<div>第" +
+            (i + 1) +
+            "回　" +
+            a.map((n) => n + "/40").join(" → ") +
+            "</div>"
+          : "",
+      )
+      .join("") +
+    "</div>" +
+    (s.v3Scores?.some((a) => a.length)
+      ? '<details class="item"><summary>旧版の毎日模試（v3）</summary>' +
+        s.v3Scores
+          .map((a, i) =>
+            a.length
+              ? "<div>第" +
+                (i + 1) +
+                "回　" +
+                a.map((n) => n + "/40").join(" → ") +
+                "</div>"
+              : "",
+          )
+          .join("") +
+        "</details>"
+      : "") +
     '<div class="item">通常模試　' +
     (s.scores.map((x) => x + "/" + examSize(false)).join(" → ") || "未受験") +
     '</div><div class="item">書籍編 四択　' +
@@ -924,14 +1079,14 @@ function art() {
 function render() {
   $("nav").innerHTML =
     '<div class="logo"><svg viewBox="0 0 40 42"><path fill="#6952e8" d="M2 6 20 0l18 6v14q-2 14-18 21Q4 34 2 20Z"/><path d="m10 19 7 7 13-14" fill="none" stroke="white" stroke-width="4"/></svg>セキュリティ道場</div>' +
-    ["ドリル", "四択模試", "学習記録"]
+    ["ドリル", "四択模試", "学習記録", "理解練習"]
       .map((l, i) => btn(icon(i) + l, "go(" + i + ")", s.mode == i ? "on" : ""))
       .join("");
-  $("play").innerHTML = [drill, exam, stats][s.mode]();
+  $("play").innerHTML = [drill, exam, stats, labView][s.mode]();
   let d = s.days[day()] || { n: 0, k: 0 },
     n = s.t.reduce((v, t) => v + t.seen.length, 0);
   $("side").innerHTML =
-    '<div class="card hero"><canvas width="160" height="84" id="art" aria-label="月夜の屋根に立つ忍者猫"></canvas><div class="pad"><h2>今日の稽古</h2><div class="metrics">' +
+    '<div class="card hero"><canvas width="160" height="84" id="art" aria-label="月夜の屋根に立つ忍者猫"></canvas><div class="pad"><h2>今日のドリル</h2><div class="metrics">' +
     [
       ["回答数", d.n, "問"],
       ["正解率", d.n ? Math.round((100 * d.k) / d.n) : "–", "%"],
@@ -970,6 +1125,10 @@ function render() {
     btn(icon(6) + "苦手を復習", "filter(-1)", "wide", !weak().length) +
     btn("応用ドリル　5つの角度", "filter(-2)", "wide focus") +
     "</div></div>";
+  if (s.mode === 3) {
+    $("side").lastElementChild.remove();
+    $("side").insertAdjacentHTML("afterbegin", labStats());
+  }
   art();
   save();
 }
@@ -991,4 +1150,8 @@ document.addEventListener("keydown", (e) => {
   else return;
   e.preventDefault();
 });
+if (!s.lab) {
+  s.lab = { runs: {}, log: [], dropped: 0 };
+  s.mode = 3;
+}
 render();
