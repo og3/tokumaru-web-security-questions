@@ -165,6 +165,33 @@ s.coach ??= {
   dropped: 0,
   log: [],
 };
+// v5.1: exam 205 changed from raw choice 1 to 4. The engine moves
+// the key to slot zero. Translate saved slots once, preserving displayed text.
+if (!s.fixed205) {
+  const remap = k => [1, 2, 3, 0][k] ?? k;
+  const scores = scoresOf("daily4");
+  for (const e of s.coach.log) {
+    if (e[2] !== 1 || e[3] !== 204) continue;
+    const prev = e[5];
+    e[5] = remap(prev);
+    e[8] = e[8].map(remap);
+    e[9] = remap(e[9]);
+    if (Number.isInteger(scores[e[7]-1]))
+      scores[e[7]-1] += Number(e[5] === 0) - Number(prev === 0);
+  }
+  const m = s.sessions.daily4;
+  const p = m?.order.indexOf(204) ?? -1;
+  if (p >= 0) {
+    m.choices[p] = m.choices[p].map(remap);
+    if (m.a[p] != null) m.a[p] = remap(m.a[p]);
+    if (m.first?.[p] != null) m.first[p] = remap(m.first[p]);
+    if (m.end) {
+      m.score = m.order.filter((_,i) => m.a[i] === 0).length;
+      if (scores.length) scores[scores.length-1] = m.score;
+    }
+  }
+  s.fixed205 = true;
+}
 function record(entry) {
   const c = s.coach;
   c.log.push(entry);
@@ -267,7 +294,7 @@ function report() {
     schema: "security-dojo.study.v1",
     exportedAt: new Date().toISOString(),
     bankVersion: "4",
-    appVersion: 5,
+    appVersion: 5.1,
     training: labReport(),
     coverage,
     archivedV3Scores: s.v3Scores || [],
@@ -682,7 +709,7 @@ function menu() {
   return (
     '<div class="examMenu">' +
     row(
-      "<b>毎日模試 v5　" + done + " / " + ids.length + " 回完了</b>",
+      "<b>毎日模試 v5.1　" + done + " / " + ids.length + " 回完了</b>",
       next && next !== s.course
         ? btn(
             "未完了の" + titleOf(next) + "へ",
