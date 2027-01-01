@@ -294,7 +294,7 @@ function report() {
     schema: "security-dojo.study.v1",
     exportedAt: new Date().toISOString(),
     bankVersion: "4",
-    appVersion: 5.2,
+    appVersion: 5.3,
     pinpoint: s.pin?.results || {},
     training: labReport(),
     coverage,
@@ -710,7 +710,7 @@ function menu() {
   return (
     '<div class="examMenu">' +
     row(
-      "<b>毎日模試 v5.2　" + done + " / " + ids.length + " 回完了</b>",
+      "<b>毎日模試 v5.3　" + done + " / " + ids.length + " 回完了</b>",
       next && next !== s.course
         ? btn(
             "未完了の" + titleOf(next) + "へ",

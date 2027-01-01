@@ -172,7 +172,7 @@ function labView() {
     r = l.runs[k];
   if (!r)
     return (
-      '<h1>理解練習 <small>v5.2</small></h1><div class="card"><h2>今日はどこから始めますか？</h2>途中で別の練習に移っても、続きから再開できます。' +
+      '<h1>理解練習 <small>v5.3</small></h1><div class="card"><h2>今日はどこから始めますか？</h2>途中で別の練習に移っても、続きから再開できます。' +
       btn(
         l.runs[3]
           ? "読解の続きへ →"

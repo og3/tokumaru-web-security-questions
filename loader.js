@@ -10,7 +10,7 @@ function parseBank(data) {
     "topics には1テーマ以上必要です。",
   );
   check(Array.isArray(data.exams), "exams を配列で指定してください。");
-  check(data.revision === "5.1", "教材をv5.1に更新してください。");
+  check(data.revision === "5.3", "教材をv5.3に更新してください。");
   const lookup = new Map();
   const topics = data.topics.map((t, i) => {
     const at = "topics の" + (i + 1) + "件目";
@@ -109,12 +109,12 @@ function parseBank(data) {
 }
 async function loadQuestions() {
   try {
-    const response = await fetch("./questions.json?rev=52a", { cache: "no-cache" });
+    const response = await fetch("./questions.json?rev=53a", { cache: "no-cache" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const bank = parseBank(await response.json());
     window.bank = bank;
     const script = document.createElement("script");
-    script.src = "./app.js?rev=52a";
+    script.src = "./app.js?rev=53a";
     script.onerror = () =>
       (document.getElementById("play").textContent =
         "app.js を読み込めませんでした。");
