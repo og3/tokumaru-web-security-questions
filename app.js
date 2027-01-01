@@ -294,7 +294,8 @@ function report() {
     schema: "security-dojo.study.v1",
     exportedAt: new Date().toISOString(),
     bankVersion: "4",
-    appVersion: 5.1,
+    appVersion: 5.2,
+    pinpoint: s.pin?.results || {},
     training: labReport(),
     coverage,
     archivedV3Scores: s.v3Scores || [],
@@ -527,11 +528,11 @@ function drill() {
           : s.filter == -2
             ? "応用ドリル"
             : s.filter < 0
-              ? "苦手を復習"
+              ? "苦手テーマの○×"
               : "○×ドリル") +
         "</h1>",
-      '<select aria-label="出題範囲" onchange="filter(this.value)">' +
-        [0, ...chapters, ...(bookTotal ? [99] : []), -2, -1]
+      '<select aria-label="出題範囲" onchange="this.value==-3?go(4):filter(this.value)">' +
+        [0, ...chapters, ...(bookTotal ? [99] : []), -2, -1, -3]
           .map(
             (c, i) =>
               '<option value="' +
@@ -545,8 +546,8 @@ function drill() {
                   ? "書籍編 " + bookTotal + "問"
                   : c == -2
                     ? "応用ドリル"
-                    : c < 0
-                      ? "苦手を復習"
+                    : c == -3 ? "苦手を復習（元の問題）" : c < 0
+                      ? "苦手テーマの○×"
                       : "第" + c + "章　" + names[i - 1]) +
               "</option>",
           )
@@ -709,7 +710,7 @@ function menu() {
   return (
     '<div class="examMenu">' +
     row(
-      "<b>毎日模試 v5.1　" + done + " / " + ids.length + " 回完了</b>",
+      "<b>毎日模試 v5.2　" + done + " / " + ids.length + " 回完了</b>",
       next && next !== s.course
         ? btn(
             "未完了の" + titleOf(next) + "へ",
@@ -796,7 +797,7 @@ function exam() {
       " 問正解　" +
       (m.score >= K ? "目標達成" : "あと" + (K - m.score) + "問") +
       "</h1><p>誤答と迷った問題を先に表示しています。</p>" +
-      btn("苦手を復習", "filter(-1)", "wide primary", !weak().length) +
+      btn("この模試の誤答・迷いを復習", "pinExam()", "wide primary") +
       btn("同じ" + N + "問に再挑戦", "begin()", "wide") +
       m.order
         .map((v, i) => [M[v], i])
@@ -1106,10 +1107,10 @@ function art() {
 function render() {
   $("nav").innerHTML =
     '<div class="logo"><svg viewBox="0 0 40 42"><path fill="#6952e8" d="M2 6 20 0l18 6v14q-2 14-18 21Q4 34 2 20Z"/><path d="m10 19 7 7 13-14" fill="none" stroke="white" stroke-width="4"/></svg>セキュリティ道場</div>' +
-    ["ドリル", "四択模試", "学習記録", "理解練習"]
-      .map((l, i) => btn(icon(i) + l, "go(" + i + ")", s.mode == i ? "on" : ""))
+    ["ドリル", "四択模試", "学習記録", "理解練習", "復習"]
+      .map((l, i) => btn(icon(i===4?6:i) + l, "go(" + i + ")", s.mode == i ? "on" : ""))
       .join("");
-  $("play").innerHTML = [drill, exam, stats, labView][s.mode]();
+  $("play").innerHTML = [drill, exam, stats, labView, pinView][s.mode]();
   let d = s.days[day()] || { n: 0, k: 0 },
     n = s.t.reduce((v, t) => v + t.seen.length, 0);
   $("side").innerHTML =
@@ -1149,7 +1150,8 @@ function render() {
     ) +
     '<div class="item">' +
     row("苦手テーマ", "<b>" + weak().length + " 件</b>") +
-    btn(icon(6) + "苦手を復習", "filter(-1)", "wide", !weak().length) +
+    btn(icon(6) + "苦手を復習", "go(4)", "wide primary") +
+    btn("苦手テーマの○×", "filter(-1)", "wide", !weak().length) +
     btn("応用ドリル　5つの角度", "filter(-2)", "wide focus") +
     "</div></div>";
   if (s.mode === 3) {

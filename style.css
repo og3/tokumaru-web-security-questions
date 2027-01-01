@@ -692,3 +692,14 @@ main > * {
     font-size: 16px;
   }
 }
+nav {gap:6px;flex-wrap:wrap;height:auto;min-height:76px}
+nav button {padding-inline:9px}
+.pinbar,.pinrow {display:flex;gap:8px;margin:12px 0;align-items:center;flex-wrap:wrap}
+.pinbar button,.pinbar select {padding:8px 11px;font-size:14px;max-width:100%}
+.pinrow {border-top:1px solid var(--l);padding-top:12px;align-items:flex-start;flex-wrap:nowrap;cursor:pointer}
+.pinrow span,.pinQ {white-space:pre-wrap;overflow-wrap:anywhere}
+.pinrow input {width:19px;height:19px;flex-shrink:0;accent-color:var(--p)}
+#pinSearchBox {width:100%;padding:12px;border:1px solid #c2bfd5;border-radius:10px;font:inherit}
+.pinOK:disabled {background:#dcf8ed;color:#125f4a}
+.choice.pinOK:disabled,.choice.bad:disabled {opacity:1}
+@media(max-width:710px){nav button{padding:7px 2px;white-space:nowrap;flex:auto}}
