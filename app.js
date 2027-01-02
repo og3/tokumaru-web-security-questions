@@ -156,7 +156,7 @@ if (
   !s.dailyScores.some((a) => a.length) &&
   !s.q
 )
-  s.mode = 1;
+  s.mode = s.finals?.current && s.mode===5 ? 5 : 1;
 const maxHistory = 20000;
 s.coach ??= {
   since: new Date().toISOString(),
@@ -294,7 +294,8 @@ function report() {
     schema: "security-dojo.study.v1",
     exportedAt: new Date().toISOString(),
     bankVersion: "4",
-    appVersion: 5.3,
+    appVersion: 5.4,
+    finals: finalReport(),
     pinpoint: s.pin?.results || {},
     training: labReport(),
     coverage,
@@ -710,7 +711,7 @@ function menu() {
   return (
     '<div class="examMenu">' +
     row(
-      "<b>毎日模試 v5.3　" + done + " / " + ids.length + " 回完了</b>",
+      "<b>毎日模試 v5.4　" + done + " / " + ids.length + " 回完了</b>",
       next && next !== s.course
         ? btn(
             "未完了の" + titleOf(next) + "へ",
@@ -759,6 +760,7 @@ function grade() {
     }
   });
   scoresOf(s.course).push(m.score);
+  finalGraded();
   render();
   scrollTo(0, 0);
 }
@@ -1107,10 +1109,10 @@ function art() {
 function render() {
   $("nav").innerHTML =
     '<div class="logo"><svg viewBox="0 0 40 42"><path fill="#6952e8" d="M2 6 20 0l18 6v14q-2 14-18 21Q4 34 2 20Z"/><path d="m10 19 7 7 13-14" fill="none" stroke="white" stroke-width="4"/></svg>セキュリティ道場</div>' +
-    ["ドリル", "四択模試", "学習記録", "理解練習", "復習"]
-      .map((l, i) => btn(icon(i===4?6:i) + l, "go(" + i + ")", s.mode == i ? "on" : ""))
+    ["ドリル", "四択模試", "学習記録", "理解練習", "復習", "本番直前"]
+      .map((l, i) => btn((i===5?"":icon(i===4?6:i)) + l, "go(" + i + ")", s.mode == i ? "on" : ""))
       .join("");
-  $("play").innerHTML = [drill, exam, stats, labView, pinView][s.mode]();
+  $("play").innerHTML = [drill, exam, stats, labView, pinView, finalView][s.mode]();
   let d = s.days[day()] || { n: 0, k: 0 },
     n = s.t.reduce((v, t) => v + t.seen.length, 0);
   $("side").innerHTML =
@@ -1158,7 +1160,8 @@ function render() {
     $("side").lastElementChild.remove();
     $("side").insertAdjacentHTML("afterbegin", labStats());
   }
-  art();
+  finalExtras();
+  if(s.mode!==5) art();
   save();
 }
 document.addEventListener("keydown", (e) => {

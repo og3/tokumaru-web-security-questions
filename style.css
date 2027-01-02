@@ -703,3 +703,12 @@ nav button {padding-inline:9px}
 .pinOK:disabled {background:#dcf8ed;color:#125f4a}
 .choice.pinOK:disabled,.choice.bad:disabled {opacity:1}
 @media(max-width:710px){nav button{padding:7px 2px;white-space:nowrap;flex:auto}}
+nav button:last-child {background:#eeeaff;color:#4d36bc;font-weight:800}
+nav button:last-child.on {background:#5540c7;color:#fff}
+.finalBox .row {flex-wrap:wrap;gap:6px}
+.finalBox .item p {color:#56566d;font-size:14px}
+.finalBox .item small {color:#5141b1;font-weight:700}
+.finalBox .item .wide {margin-top:5px}
+.finalBox .track {height:9px;margin-top:14px}
+@media (max-width:1080px){nav button svg{display:none}}
+@media (max-width:710px){nav button{flex:1 0 30%;padding:7px 2px}}
