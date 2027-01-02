@@ -10,7 +10,7 @@ function parseBank(data) {
     "topics には1テーマ以上必要です。",
   );
   check(Array.isArray(data.exams), "exams を配列で指定してください。");
-  check(data.revision === "5.3", "教材をv5.3に更新してください。");
+  check(data.revision === "5.5", "教材をv5.5に更新してください。");
   const lookup = new Map();
   const topics = data.topics.map((t, i) => {
     const at = "topics の" + (i + 1) + "件目";
@@ -56,9 +56,13 @@ function parseBank(data) {
   const count = (data.exams.length - 64) / 40;
   check(data.version === "4" && Number.isInteger(count) && count > 0,
     "毎日模試は40問ずつ末尾に追加してください。");
-  const exams = data.exams.map((q, i) => {
+  const retired=new Set();
+  const exams = data.exams.concat(data.supplement).map((q, i) => {
     const at = "exams の" + (i + 1) + "件目";
-    check(i < 64 ? q.day == null : q.day === 1 + Math.floor((i-64)/40),
+    if(i>=data.exams.length){
+      check(Number.isInteger(q.replaces)&&q.replaces>=384&&data.exams[q.replaces]?.day===q.day&&!retired.has(q.replaces), at+" の差し替え先を確認してください。");
+      retired.add(q.replaces);
+    } else check(i < 64 ? q.day == null : q.day === 1 + Math.floor((i-64)/40),
       at + " のdayと問題の並びが一致しません。");
     check(
       lookup.has(q.topicId),
@@ -94,6 +98,7 @@ function parseBank(data) {
     ];
   });
   return {
+    retired,
     dailyCount: count,
     detail: data.topics.map(t => ({tip:t.tip, questions:t.questions})),
     topicIds: data.topics.map((t) => t.id),
@@ -109,12 +114,12 @@ function parseBank(data) {
 }
 async function loadQuestions() {
   try {
-    const response = await fetch("./questions.json?rev=54a", { cache: "no-cache" });
+    const response = await fetch("./questions.json?rev=55a", { cache: "no-cache" });
     if (!response.ok) throw new Error("HTTP " + response.status);
     const bank = parseBank(await response.json());
     window.bank = bank;
     const script = document.createElement("script");
-    script.src = "./app.js?rev=54a";
+    script.src = "./app.js?rev=55a";
     script.onerror = () =>
       (document.getElementById("play").textContent =
         "app.js を読み込めませんでした。");

@@ -294,7 +294,7 @@ function report() {
     schema: "security-dojo.study.v1",
     exportedAt: new Date().toISOString(),
     bankVersion: "4",
-    appVersion: 5.4,
+    appVersion: 5.5,
     finals: finalReport(),
     pinpoint: s.pin?.results || {},
     training: labReport(),
@@ -670,7 +670,7 @@ function switchSet(course) {
   go(1);
 }
 function begin() {
-  const order = shuffle(M.map((_, i) => i).filter((i) => M[i][4] === s.course));
+  const order = shuffle(M.map((_, i) => i).filter((i) => M[i][4] === s.course && !window.bank.retired.has(i)));
   s.m = s.sessions[s.course] = {
     p: 0,
     order,
@@ -711,7 +711,7 @@ function menu() {
   return (
     '<div class="examMenu">' +
     row(
-      "<b>毎日模試 v5.4　" + done + " / " + ids.length + " 回完了</b>",
+      "<b>毎日模試 v5.5　" + done + " / " + ids.length + " 回完了</b>",
       next && next !== s.course
         ? btn(
             "未完了の" + titleOf(next) + "へ",

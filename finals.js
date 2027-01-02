@@ -74,7 +74,7 @@ function finalPool(step){
     for(const part of p.parts.slice(0,3))
       for(const x of part.items)add(x.id,x.label,!x.ok?6:x.flag?4:1);
     const all=shuffle([...pool.values()]).sort((a,b)=>b.rank-a.rank);
-    return all.slice(0,Math.min(20,Math.max(10,all.filter(x=>x.rank>1).length)));
+    return finalBalanced(all,step);
   }
   for(const e of s.coach.log){
     if(e[2] !== (step===0?1:0))continue;
@@ -89,7 +89,7 @@ function finalPool(step){
   }
   for(const [id,v] of Object.entries(mem)){
     if(id.startsWith(step?"1:":"0:")||v.wins===3)continue;
-    if(v.next<=day())add(id,pool.get(id)?.label||"間隔を空けた復習",200+day()-v.next);
+    if(v.next<=day())add(id,pool.get(id)?.label||"間隔を空けた復習",200+day()-v.next+(v.wins===0?2:0));
     else pool.delete(id);
   }
   if(step===2){
@@ -98,7 +98,7 @@ function finalPool(step){
       for(let j=0;j<B[i][3].length;j++){
         const id="0:"+i+":"+j;
         if(mem[id])continue;
-        const priority=/正規表現|CORS|Cookie|セッション|CSP|ヘッダー|デシリアライ|再設定|認証/i.test(B[i][1]);
+        const priority=finalGroup(i)<2;
         const score=Math.min(40,weights[i])+(hot.has(i)?70:0)+(B[i][0]===4?2:0)+(priority?8:0);
         if(pool.has(id)) pool.get(id).rank+= (hot.has(i)?35:0)+(priority?6:0);
         add(id,"○×ドリル",score);
@@ -106,14 +106,42 @@ function finalPool(step){
     }
   }
   const sorted=shuffle([...pool.values()]).sort((a,b)=>b.rank-a.rank);
-  if(!step)return sorted.slice(0,30);
-  const counts={},out=[],others=[];
-  for(const item of sorted){
-    const t=pinData(item.id).t;
-    if((counts[t]||0)<5||item.rank>=200){out.push(item);counts[t]=(counts[t]||0)+1}
-    else others.push(item);
+  return finalBalanced(sorted,step);
+}
+// Quotas apply to practice only. Unused slots go to other groups except regex.
+function finalGroup(t){
+  const code=Number(window.bank.topicIds[t].slice(1));
+  if([49,75,104].includes(code))return 5;
+  const title=B[t][1];
+  if(/XSS|CSRF|SQL|プレースホルダー|プリペアド|エスケープ|DOMへの/.test(title))return 0;
+  if(/Cookie|セッション|認証|認可|ログイン|パスワード|ソルト|HttpOnly|クッキー|乱数/.test(title))return 1;
+  if(/CORS|オリジン|HTTP|CSP|フレーム|postMessage|JSONP|Storage|Frame-Options|プリフライト/.test(title))return 2;
+  if(/ファイル|ディレクトリ|インジェクション|XXE|XML|シリアライ|リダイレクト|キャッシュ|クリックジャッキング/.test(title))return 3;
+  return 4;
+}
+function finalBalanced(items,step){
+  const quota=[9,8,5,5,2,1],groups=quota.map(()=>[]);
+  for(const x of items)groups[finalGroup(pinData(x.id).t)].push(x);
+  if(step===3){
+    // No easy questions displacing misses at night, even when a topic is weak.
+    const eligible=items.filter(x=>finalGroup(pinData(x.id).t)!==5 ||
+      (x===groups[5][0]&&x.rank>1));
+    return eligible.slice(0,Math.min(20,Math.max(10,eligible.filter(x=>x.rank>1).length)));
   }
-  return [...out,...others].slice(0,30);
+  const out=[],extra=[];
+  groups.forEach((list,g)=>{
+    const counts={},available=[],overflow=[];
+    for(const x of list){
+      const t=pinData(x.id).t;
+      counts[t]=(counts[t]||0)+1;
+      (counts[t]<=3?available:overflow).push(x);
+    }
+    const ordered=available.concat(overflow);
+    out.push(...ordered.slice(0,quota[g]));
+    if(g!==5)extra.push(...ordered.slice(quota[g]));
+  });
+  extra.sort((x,y)=>y.rank-x.rank);
+  return shuffle(out.concat(extra.slice(0,30-out.length)));
 }
 function finalOpen(k){
   const p=finalDay();
@@ -214,10 +242,12 @@ function finalExtras(){
     row("復習日を迎えた問題","<b>"+mem.filter(v=>v.next!=null&&v.next<=day()).length+"問</b>")+
     row("別々の3日で正解","<b>"+mem.filter(v=>v.wins===3).length+"問</b>")+
     row("今日の朝・夜の正解率","<b>"+(reviews.length?Math.round(100*good/reviews.length)+"%":"—")+"</b>")+
-    row("今日の正規表現（練習）","<b>"+(regex.length?regex.filter(x=>x.correct).length+" / "+regex.length:"—")+"</b>")+
-    '<p>正解したら翌日、その次は2日後に再出題します。迷い・誤答は翌日から数え直します。上限を超えた分は順次出題します。</p></div>'+
-    '<div class="card"><h2>初見模試の目標</h2><p>36 / 40 以上を3回連続</p><b>'+(first.length?first.join(" → "):"未受験")+'</b><p>朝・夜の復習は95%、正規表現は90%が目標です。模試と別に集計します。</p></div>'+
-    '';
+    row("正規表現（練習・計3問まで）","<b>"+(regex.length?regex.filter(x=>x.correct).length+" / "+regex.length:"—")+"</b>")+
+    '<p>正解したら翌日、その次は2日後に復習候補に入ります。迷い・誤答は翌日から数え直します。上限を超えた分は順次出題します。</p></div>'+
+    '<div class="card"><h2>初見模試の目標</h2><p>36 / 40 以上を3回連続</p><b>'+(first.length?first.join(" → "):"未受験")+'</b><p>朝・夜の復習は模試と別に集計します。正規表現の追加練習は必要なときに「復習」から選べます。</p></div>'+
+    '<div class="card"><h2>出題の配分</h2><small>朝・午後の各30問の目安</small>'+
+    ["XSS・CSRF・SQL","認証・認可・Cookieなど","HTTP・CORSなど","ファイル・注入対策など","その他","正規表現"].map((name,i)=>row(name,"<b>"+[9,8,5,5,2,1][i]+"問</b>")).join("")+
+    '<p>候補が不足した分は他分野で補います。正規表現は朝・午後・夜それぞれ最大1問です。</p><small>第9〜16回の新規開始分は第1・3・4・5・8・9章から順に1・3・27・6・2・1問です。</small></div>';
 }
 function finalReport(){
   const f=s.finals;
